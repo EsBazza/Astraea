@@ -613,6 +613,33 @@ export async function createScene(container) {
     }
     renderer.render(scene, camera);
     labelRenderer.render(scene, camera);
+    keepLabelsOnScreen();
+  }
+
+  // A label whose anchor is on screen but whose text runs past the left or
+  // right edge (narrow phones) is nudged back inside. Widths are cached per
+  // text, so this doesn't force a layout every frame.
+  const labelWidths = new WeakMap(); // element -> { text, w }
+  const TRANSLATE_RE = /translate\(([-\d.e]+)px,\s*([-\d.e]+)px\)/;
+  function keepLabelsOnScreen() {
+    const W = labelRenderer.domElement.clientWidth;
+    for (const el of labelRenderer.domElement.children) {
+      if (el.style.display === 'none') continue;
+      const m = TRANSLATE_RE.exec(el.style.transform);
+      if (!m) continue;
+      const x = Number(m[1]);
+      if (x < 0 || x > W) continue; // anchor off screen: leave it
+      let c = labelWidths.get(el);
+      if (!c || c.text !== el.textContent) {
+        c = { text: el.textContent, w: el.offsetWidth };
+        labelWidths.set(el, c);
+      }
+      const margin = 6;
+      const left = x - c.w / 2;
+      const right = x + c.w / 2;
+      const dx = left < margin ? margin - left : right > W - margin ? W - margin - right : 0;
+      if (dx) el.style.transform += ` translateX(${dx.toFixed(1)}px)`;
+    }
   }
   renderer.setAnimationLoop(frame);
 
