@@ -12,11 +12,22 @@ const TRACK_MINUTES = 48;
 const MS_DAY = 86400000;
 
 let currentTle = null;
+// Built-in fallback if /api/tle is unreachable (CelesTrak, 2026-11-28). Old
+// observations already use illustrative positions; for "now" it drifts by a
+// few km a day, so it only stands in until the server answers again.
+const FALLBACK_TLE = {
+  name: 'HST',
+  line1: '1 20580U 90037B   26332.28148796  .00004458  00000+0  13096-3 0  9997',
+  line2: '2 20580  28.4745  37.6224 0002320 164.6424 195.4243 15.32438599813756',
+  fallback: true,
+};
+
 export function loadCurrentTle() {
   if (!currentTle) {
-    currentTle = getJson('/api/tle?catnr=20580').catch((err) => {
-      currentTle = null;
-      throw err;
+    currentTle = getJson('/api/tle?catnr=20580', { timeoutMs: 25000 }).catch((err) => {
+      console.warn('Current orbit unavailable, using the built-in elements', err);
+      currentTle = null; // try the server again next time
+      return FALLBACK_TLE;
     });
   }
   return currentTle;
