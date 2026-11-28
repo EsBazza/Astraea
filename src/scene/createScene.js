@@ -1,0 +1,320 @@
+// Scene orchestrator. Renders any Observation; knows nothing about specific missions.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { j2000ToThree, gmstRad } from '../math/frames.js';
+import { createEarth } from './earth.js';
+import { createSky, label } from './sky.js';
+import { createSunMoon } from './sunMoon.js';
+import { createSatellite } from './satellite.js';
+import { resolvePointing, createPointingVisual, pointingDiagnostics } from './pointing.js';
+import { animatePoses, applyPose, currentPose } from './flyIn.js';
+
+/** Scene scale presets (scene config, chosen by the observation's extras.scale). */
+export const PRESETS = {
+  // overview 'earth': start close to Earth and pull back out to the spacecraft
+  //   (needed at L1, where Earth is a dot once both are in frame).
+  // overview 'span': frame Earth and spacecraft together (LEO).
+  L1: { kmPerUnit: 1000, modelSize: 40, skyRadius: 4e5, near: 0.05, far: 1e6, overview: 'earth', overviewCenter: 0.5 },
+  LEO: { kmPerUnit: 100, modelSize: 3, skyRadius: 4e4, near: 0.002, far: 1e5, overview: 'span', overviewCenter: 0.72 },
+};
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+export async function createScene(container) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setClearColor(0x000000, 1);
+  container.appendChild(renderer.domElement);
+
+  const labelRenderer = new CSS2DRenderer();
+  labelRenderer.domElement.className = 'label-layer';
+  container.appendChild(labelRenderer.domElement);
+
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.35;
+
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 1e6);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.enabled = false;
+
+  const earthTexture = await new THREE.TextureLoader().loadAsync('/textures/earth.jpg');
+  earthTexture.colorSpace = THREE.SRGBColorSpace;
+  earthTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+  /** Per-preset world (Earth/sky/lights are scale-dependent). */
+  const worlds = new Map();
+  async function getWorld(presetName) {
+    if (!worlds.has(presetName)) {
+      const preset = PRESETS[presetName];
+      const root = new THREE.Group();
+      const earth = createEarth(preset.kmPerUnit, earthTexture);
+      const earthLabel = label('Earth', 'label-earth');
+      earthLabel.position.set(0, earth.radius * 1.25, 0);
+      earth.group.add(earthLabel);
+      const sky = await createSky(preset.skyRadius);
+      const sunMoon = createSunMoon(preset.kmPerUnit);
+      root.add(earth.group, sky.group, sunMoon.group);
+      worlds.set(presetName, { preset, root, earth, sky, sunMoon });
+    }
+    return worlds.get(presetName);
+  }
+
+  const satCache = new Map(); // `${missionId}:${preset}` -> satellite
+  let world = null;
+  let current = null; // { obs, mission, sat, pointing, visual, poses, diagnostics }
+  let dynamic = new THREE.Group(); // per-observation objects
+  scene.add(dynamic);
+  let anim = null;
+  let labelsOn = true;
+
+  function setLabels(on) {
+    labelsOn = on;
+    labelRenderer.domElement.style.opacity = on ? '1' : '0';
+  }
+
+  /** Cone, markers and the sky target ring; hidden in the instrument's view. */
+  function setAnnotations(on) {
+    if (!current) return;
+    for (const o of current.annotations) o.visible = on;
+    if (world) world.sky.setTargetVisible(on);
+  }
+
+  function computePoses(satPos, dir, lookTarget, preset, earthRadius, fovEnd) {
+    const up = Math.abs(dir.y) > 0.98 ? new THREE.Vector3(0, 0, -1) : UP;
+    const d = satPos.length();
+    const sHat = satPos.clone().normalize();
+    const side = new THREE.Vector3().crossVectors(sHat, UP);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+    side.normalize();
+    const fov = 40;
+    let overview;
+    if (preset.overview === 'earth') {
+      // Beside Earth, looking past it; the line to the spacecraft leaves the frame.
+      const dist = earthRadius * 7;
+      overview = {
+        position: side.clone().multiplyScalar(0.9).addScaledVector(UP, 0.28).addScaledVector(sHat, 0.35).normalize().multiplyScalar(dist),
+        target: sHat.clone().multiplyScalar(earthRadius * 1.2),
+        fov,
+      };
+    } else {
+      const center = satPos.clone().multiplyScalar(preset.overviewCenter);
+      const extent = Math.max(d * 0.5 + preset.modelSize * 2, earthRadius * 1.4);
+      const dist = (extent / Math.tan(((fov / 2) * Math.PI) / 180)) * 1.15;
+      overview = {
+        position: center.clone().add(side.clone().multiplyScalar(0.82).addScaledVector(UP, 0.32).addScaledVector(sHat, -0.12).normalize().multiplyScalar(dist)),
+        target: center,
+        fov,
+      };
+    }
+    const camUp = new THREE.Vector3().crossVectors(new THREE.Vector3().crossVectors(dir, up), dir).normalize();
+    const chase = {
+      position: satPos.clone().addScaledVector(dir, -preset.modelSize * 2.4).addScaledVector(camUp, preset.modelSize * 0.55),
+      target: lookTarget.clone(),
+      fov: 40,
+    };
+    const pov = {
+      position: satPos.clone().addScaledVector(dir, preset.modelSize * 0.6),
+      target: lookTarget.clone(),
+      fov: fovEnd,
+    };
+    return { overview, chase, pov, up };
+  }
+
+  /**
+   * Render an observation. Returns diagnostics for the UI.
+   * @param {import('../missions/types.js').Observation} obs
+   * @param {import('../missions/types.js').Mission} mission
+   */
+  async function show(obs, mission) {
+    const w = await getWorld(obs.extras.scale);
+    if (world !== w) {
+      if (world) {
+        scene.remove(world.root);
+        // CSS2D elements of detached objects would otherwise linger on screen.
+        world.root.traverse((o) => o.isCSS2DObject && o.element.remove());
+      }
+      world = w;
+      scene.add(w.root);
+      camera.near = w.preset.near;
+      camera.far = w.preset.far;
+      camera.updateProjectionMatrix();
+    }
+    const { preset, earth, sky, sunMoon } = w;
+
+    // Earth rotation and lighting
+    earth.setGmst(gmstRad(obs.timestamp));
+    const sunDir = sunMoon.update(obs.extras.sun, obs.extras.moon);
+    if (sunDir) earth.setSunDir(sunDir);
+    sky.setSun(sunDir);
+
+    // Satellite
+    const key = `${mission.id}:${obs.extras.scale}`;
+    if (!satCache.has(key)) {
+      satCache.set(key, await createSatellite(mission.model, preset.modelSize, obs.extras.satelliteName));
+    }
+    const sat = satCache.get(key);
+    const satPos = j2000ToThree(obs.satellitePosition).multiplyScalar(1 / preset.kmPerUnit);
+    const pointing = resolvePointing(obs, mission.model);
+    sat.pivot.position.copy(satPos);
+    sat.pivot.quaternion.copy(pointing.modelQuat);
+    sat.setOpacity(1);
+    sat.nameLabel.element.textContent = `${obs.extras.satelliteName}${sat.isPlaceholder ? ' (placeholder model)' : ''}`;
+
+    // Per-observation objects (cached satellites are detached first, not disposed)
+    for (const s of satCache.values()) {
+      dynamic.remove(s.pivot);
+      s.pivot.traverse((o) => o.isCSS2DObject && o.element.remove());
+    }
+    scene.remove(dynamic);
+    dynamic.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) [].concat(o.material).forEach((m) => m.dispose());
+      if (o.isCSS2DObject) o.element.remove();
+    });
+    dynamic = new THREE.Group();
+    scene.add(dynamic);
+    dynamic.add(sat.pivot);
+
+    const visual = createPointingVisual({
+      satPos,
+      dir: pointing.dir,
+      earthRadius: earth.radius,
+      fovDeg: obs.extras.fovDeg,
+      skyRadius: preset.skyRadius,
+    });
+    dynamic.add(visual.group);
+    sky.setTarget(visual.kind === 'line' ? pointing.dir : null, obs.extras.target);
+
+    // Photo-center marker (Earth-fixed) when the mission knows it
+    earth.fixed.children.filter((c) => c.userData.marker).forEach((c) => {
+      earth.fixed.remove(c);
+      c.traverse((o) => o.isCSS2DObject && o.element.remove());
+    });
+    const annotations = [visual.group];
+    if (obs.extras.centroid) {
+      const { lat, lon } = obs.extras.centroid;
+      const p = earth.localPoint(lat, lon, 1.004);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(earth.radius * 0.035, earth.radius * 0.05, 40),
+        new THREE.MeshBasicMaterial({ color: 0xffb347, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false }),
+      );
+      ring.position.copy(p);
+      ring.lookAt(p.clone().multiplyScalar(2));
+      ring.userData.marker = true;
+      ring.renderOrder = 7;
+      const l = label('Photo center', 'label-centroid');
+      ring.add(l);
+      earth.fixed.add(ring);
+      annotations.push(ring);
+    }
+
+    const poses = computePoses(satPos, pointing.dir, visual.lookTarget, preset, earth.radius, obs.extras.fovDeg);
+    camera.up.copy(poses.up);
+    controls.target.copy(poses.overview.target);
+
+    current = {
+      obs,
+      mission,
+      sat,
+      pointing,
+      visual,
+      poses,
+      annotations,
+      diagnostics: pointingDiagnostics(obs, pointing.dirJ2000),
+      modelSizeKm: preset.modelSize * preset.kmPerUnit, // drawn size of the (enlarged) model
+    };
+    return current;
+  }
+
+  function stopAnim() {
+    if (anim) {
+      anim.kill();
+      anim = null;
+    }
+  }
+
+  function goTo(name) {
+    if (!current) return;
+    stopAnim();
+    const pose = current.poses[name];
+    applyPose(camera, pose);
+    controls.target.copy(pose.target);
+    current.sat.setOpacity(name === 'pov' ? 0 : 1);
+    setLabels(name !== 'pov');
+    setAnnotations(name !== 'pov');
+    controls.enabled = name !== 'pov';
+  }
+
+  /** Overview -> chase -> POV. Resolves when the camera arrives. */
+  async function flyIn({ reducedMotion = false } = {}) {
+    if (!current) return;
+    stopAnim();
+    controls.enabled = false;
+    setLabels(true);
+    setAnnotations(true);
+    const { overview, chase, pov } = current.poses;
+    const start = currentPose(camera, controls.target);
+    const startFar = start.position.distanceTo(overview.position) > overview.position.length() * 0.05;
+    const poses = startFar ? [start, overview, chase, pov] : [overview, chase, pov];
+    const durations = startFar ? [1.6, 2.8, 2.6] : [2.8, 2.6];
+    const last = poses.length - 2;
+    const sat = current.sat;
+    anim = animatePoses(camera, poses, durations, {
+      reducedMotion,
+      onProgress(seg, t) {
+        if (seg === last) {
+          sat.setOpacity(1 - THREE.MathUtils.smoothstep(t, 0.45, 0.85));
+          if (t > 0.6 && labelsOn) {
+            setLabels(false);
+            setAnnotations(false);
+          }
+        }
+      },
+    });
+    await anim.promise;
+    anim = null;
+  }
+
+  // Render loop
+  const clock = new THREE.Clock();
+  function frame() {
+    clock.getDelta();
+    if (controls.enabled) controls.update();
+    if (world) world.sky.update(camera);
+    renderer.render(scene, camera);
+    labelRenderer.render(scene, camera);
+  }
+  renderer.setAnimationLoop(frame);
+
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = container;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    labelRenderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(container);
+  resize();
+
+  return {
+    show,
+    goTo,
+    flyIn,
+    stopAnim,
+    setConstellations(v) {
+      for (const w of worlds.values()) w.sky.setConstellations(v);
+    },
+    get current() {
+      return current;
+    },
+    camera,
+  };
+}

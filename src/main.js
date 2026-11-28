@@ -1,0 +1,333 @@
+// Wiring: mission picker -> gallery -> scene -> photo reveal.
+import { MISSIONS, getMission } from './missions/index.js';
+import { createScene } from './scene/createScene.js';
+import { renderMissionPicker } from './ui/missionPicker.js';
+import { renderGallery, renderSkeleton, renderMessage, renderDateControls, markSelected } from './ui/gallery.js';
+import { createOverlay } from './ui/overlay.js';
+import { renderDiagnostics } from './ui/debug.js';
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  picker: $('mission-picker'),
+  controls: $('gallery-controls'),
+  gallery: $('gallery'),
+  viewport: $('viewport'),
+  hud: $('hud'),
+  hudTitle: $('hud-title'),
+  hudSub: $('hud-sub'),
+  hudNotes: $('hud-notes'),
+  toolbar: $('toolbar'),
+  replay: $('btn-replay'),
+  skip: $('btn-skip'),
+  explore: $('btn-explore'),
+  constellations: $('chk-constellations'),
+  timeline: $('timeline'),
+  range: $('timeline-range'),
+  rangeOut: $('timeline-out'),
+  overlay: $('overlay'),
+  debug: $('debug'),
+  empty: $('empty'),
+  loading: $('loading'),
+  loadingText: $('loading-text'),
+  error: $('error'),
+};
+
+const params = new URLSearchParams(location.search);
+const DEBUG = params.has('debug');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const state = {
+  mission: getMission(params.get('mission') || 'dscovr'),
+  query: null,
+  photos: [],
+  photoId: null,
+  mode: 'idle', // idle | flying | pov | revealed | explore
+  token: 0,
+};
+
+let scene = null;
+const scenePromise = createScene(els.viewport).then((s) => (scene = s));
+const overlay = createOverlay(els.overlay, { onReplay: () => replay(), onExplore: () => explore() });
+
+// ---------- helpers ----------
+function setLoading(text) {
+  els.loading.hidden = !text;
+  if (text) els.loadingText.textContent = text;
+}
+
+function showError(message, retry) {
+  els.error.replaceChildren();
+  if (!message) {
+    els.error.hidden = true;
+    return;
+  }
+  const span = document.createElement('span');
+  span.textContent = message;
+  els.error.append(span);
+  if (retry) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn';
+    b.textContent = 'Retry';
+    b.addEventListener('click', () => {
+      showError(null);
+      retry();
+    });
+    els.error.append(b);
+  }
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'btn icon';
+  x.textContent = '×';
+  x.setAttribute('aria-label', 'Dismiss');
+  x.addEventListener('click', () => showError(null));
+  els.error.append(x);
+  els.error.hidden = false;
+}
+
+function syncUrl() {
+  const p = new URLSearchParams();
+  p.set('mission', state.mission.id);
+  if (state.query && state.query.date) p.set('date', state.query.date);
+  if (state.photoId) p.set('photo', state.photoId);
+  if (DEBUG) p.set('debug', '1');
+  history.replaceState(null, '', `${location.pathname}?${p}`);
+}
+
+function updateHud(current) {
+  const { obs } = current;
+  els.hud.hidden = false;
+  els.hudTitle.textContent = `${obs.extras.satelliteName} → ${obs.extras.target}`;
+  els.hudSub.textContent = obs.timestamp.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  els.hudNotes.replaceChildren();
+  const scale = document.createElement('div');
+  scale.className = 'note';
+  scale.textContent = `Not to scale: the spacecraft is drawn ~${Math.round(current.modelSizeKm).toLocaleString('en-US')} km across so you can see it. Distances, Sun, Moon and stars are real.`;
+  els.hudNotes.append(scale);
+  if (current.sat.isPlaceholder) {
+    const n = document.createElement('div');
+    n.className = 'note warn';
+    n.textContent = 'Placeholder model shown (3D model failed to load).';
+    els.hudNotes.append(n);
+  }
+  for (const text of obs.approxNotes) {
+    const n = document.createElement('div');
+    n.className = 'note warn';
+    n.textContent = text;
+    els.hudNotes.append(n);
+  }
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  document.getElementById('stage').classList.toggle('revealed', mode === 'revealed');
+  els.toolbar.hidden = mode === 'idle';
+  els.skip.disabled = mode === 'revealed';
+  els.explore.disabled = mode === 'explore';
+  els.hud.style.opacity = mode === 'pov' || mode === 'revealed' ? '0' : '1';
+}
+
+// ---------- mission + gallery ----------
+async function selectMission(id, { date, photo } = {}) {
+  state.mission = getMission(id);
+  state.photoId = null;
+  state.token++;
+  // Reset the stage when switching missions.
+  if (scene) scene.stopAnim();
+  overlay.hide();
+  els.hud.hidden = true;
+  els.debug.hidden = true;
+  els.empty.hidden = false;
+  setLoading(null);
+  setMode('idle');
+  renderMissionPicker(els.picker, MISSIONS, state.mission.id, (mid) => mid !== state.mission.id && selectMission(mid));
+  els.controls.replaceChildren();
+  els.timeline.hidden = true;
+  renderSkeleton(els.gallery);
+  try {
+    const mission = state.mission;
+    if (mission.query.type === 'date') {
+      const dates = await mission.availableDates();
+      if (state.mission !== mission) return;
+      const d = date && dates.includes(date) ? date : dates[0];
+      state.query = { date: d };
+      renderDateControls(els.controls, dates, d, (nd) => {
+        state.query = { date: nd };
+        loadPhotos();
+      });
+    } else {
+      state.query = await mission.defaultQuery();
+    }
+    await loadPhotos({ autoSelect: photo });
+  } catch (err) {
+    renderMessage(els.gallery, `Could not load ${state.mission.label} data: ${err.message}`, () => selectMission(id, { date, photo }));
+  }
+}
+
+async function loadPhotos({ autoSelect } = {}) {
+  const mission = state.mission;
+  const query = state.query;
+  syncUrl();
+  renderSkeleton(els.gallery);
+  try {
+    const photos = await mission.listPhotos(query);
+    if (state.mission !== mission || state.query !== query) return;
+    state.photos = photos;
+    renderGallery(els.gallery, photos, { selectedId: state.photoId, onSelect: (p) => selectPhoto(p.id) });
+    setupTimeline();
+    if (autoSelect && photos.some((p) => p.id === autoSelect)) selectPhoto(autoSelect);
+  } catch (err) {
+    renderMessage(els.gallery, `Could not load photos: ${err.message}`, () => loadPhotos({ autoSelect }));
+  }
+}
+
+function setupTimeline() {
+  const usable = state.mission.query.type === 'date' && state.photos.length > 1;
+  els.timeline.hidden = !usable || !state.photoId;
+  if (!usable) return;
+  els.range.max = String(state.photos.length - 1);
+  const i = Math.max(0, state.photos.findIndex((p) => p.id === state.photoId));
+  els.range.value = String(i);
+  els.rangeOut.textContent = state.photos[i] ? state.photos[i].title : '';
+}
+
+// ---------- replay flow ----------
+async function selectPhoto(photoId, { fly = true } = {}) {
+  const token = ++state.token;
+  const mission = state.mission;
+  state.photoId = photoId;
+  markSelected(els.gallery, photoId);
+  syncUrl();
+  showError(null);
+  els.empty.hidden = true;
+  setLoading(fly ? 'Loading observation…' : null);
+  try {
+    const [obs] = await Promise.all([mission.getObservation(photoId), scenePromise]);
+    if (token !== state.token) return;
+    if (fly) setLoading('Placing spacecraft…');
+    const current = await scene.show(obs, mission);
+    if (token !== state.token) return;
+    setLoading(null);
+    updateHud(current);
+    setupTimeline();
+    if (DEBUG) {
+      els.debug.hidden = false;
+      renderDiagnostics(els.debug, current);
+    }
+
+    if (!fly) {
+      // Timeline scrub: keep the current mode, swap content in place.
+      if (state.mode === 'revealed') {
+        overlay.prepare(obs);
+        await overlay.reveal(obs, { instant: true });
+      } else if (state.mode === 'pov') {
+        scene.goTo('pov');
+      }
+      return;
+    }
+
+    overlay.hide();
+    overlay.prepare(obs); // load the photo while the camera flies
+    scene.goTo('overview');
+    setMode('flying');
+    await wait(reducedMotion ? 200 : 900);
+    if (token !== state.token) return;
+    await scene.flyIn({ reducedMotion });
+    if (token !== state.token) return;
+    setMode('pov');
+    await wait(reducedMotion ? 100 : 500);
+    if (token !== state.token) return;
+    await reveal(token);
+  } catch (err) {
+    if (token !== state.token) return;
+    setLoading(null);
+    console.error(err);
+    showError(`Could not build this replay: ${err.message}`, () => selectPhoto(photoId));
+  }
+}
+
+async function reveal(token = state.token) {
+  const current = scene && scene.current;
+  if (!current) return;
+  await overlay.reveal(current.obs);
+  if (token !== state.token) return;
+  setMode('revealed');
+}
+
+function wait(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function replay() {
+  if (!scene || !scene.current) return;
+  const token = ++state.token;
+  overlay.hide();
+  overlay.prepare(scene.current.obs);
+  scene.goTo('overview');
+  setMode('flying');
+  await wait(400);
+  if (token !== state.token) return;
+  await scene.flyIn({ reducedMotion });
+  if (token !== state.token) return;
+  setMode('pov');
+  await wait(400);
+  if (token !== state.token) return;
+  await reveal(token);
+}
+
+async function skip() {
+  if (!scene || !scene.current) return;
+  const token = ++state.token;
+  scene.goTo('pov');
+  setMode('pov');
+  await reveal(token);
+}
+
+function explore() {
+  if (!scene || !scene.current) return;
+  state.token++;
+  overlay.hide();
+  scene.goTo('overview');
+  setMode('explore');
+}
+
+// ---------- events ----------
+els.replay.addEventListener('click', replay);
+els.skip.addEventListener('click', skip);
+els.explore.addEventListener('click', explore);
+els.constellations.addEventListener('change', () => scene && scene.setConstellations(els.constellations.checked));
+
+let scrubTimer = null;
+els.range.addEventListener('input', () => {
+  const p = state.photos[Number(els.range.value)];
+  if (!p) return;
+  els.rangeOut.textContent = p.title;
+  clearTimeout(scrubTimer);
+  scrubTimer = setTimeout(() => {
+    if (state.mode === 'flying') {
+      selectPhoto(p.id);
+    } else {
+      selectPhoto(p.id, { fly: false });
+    }
+  }, 120);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;
+  if (e.key === 'Escape' && state.mode === 'revealed') explore();
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !els.timeline.hidden && e.target !== els.range) {
+    const i = Number(els.range.value) + (e.key === 'ArrowRight' ? 1 : -1);
+    if (i >= 0 && i < state.photos.length) {
+      els.range.value = String(i);
+      els.range.dispatchEvent(new Event('input'));
+    }
+  }
+});
+
+scenePromise.catch((err) => {
+  console.error(err);
+  showError(`3D view could not start: ${err.message}. Your browser may not support WebGL.`);
+});
+
+setMode('idle');
+selectMission(state.mission.id, { date: params.get('date'), photo: params.get('photo') });
