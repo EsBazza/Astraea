@@ -98,6 +98,9 @@ export default {
         fovDeg: 0.62, // EPIC field of view
         imageUrl: archivePath(e.image, 'jpg'),
         imageFullUrl: archivePath(e.image, 'png'),
+        // Projected back onto the globe from DSCOVR's position. EPIC L1B images
+        // are re-centered on Earth and north-up (docs/FINDINGS.md).
+        surfacePhoto: { url: archivePath(e.image, 'jpg') },
         imageCaption: e.caption,
         metadata: [
           ['Captured', fmtUtc(timestamp)],

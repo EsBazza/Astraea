@@ -97,6 +97,14 @@ No chosen source needs a key. `.env.example` keeps `NASA_API_KEY` only for an op
 - **Commissioning outlier:** photos from 2015-06 carry a coarse attitude, 0.36° off-axis. That is more than Earth's 0.23–0.26° angular radius, so the boresight ray misses Earth. The app still renders it truthfully.
 - Visual check: the 3D view from the instrument (EPIC FOV 0.62°, north up) matches the real EPIC photo. Continents sit in the same places at the same size (2018-03-11 and 2024-01-19 checked).
 
+### EPIC image geometry (V2, photo projected on the globe)
+- The `jpg` renditions are **1080 × 1080** px; the `png` ones are 2048 × 2048.
+- Measured on 12 images from 2015–2026 (`src/scene/photoCalibration.js`, widest lit row and column on a 512 px copy):
+  - The Earth disk is **centered** to within about 0.2% (about 2 px), so L1B images are re-centered on Earth, not on the boresight.
+  - The disk radius implies a field of view of **0.619–0.623°**, consistent with the nominal 0.62°.
+- So the projection anchors on Earth's center, with the scale taken from each image's measured disk radius. The disk is measured at load time per image, so no constants are stored.
+- Check: `?diff=1` shows |photo − render| at the instrument view. The disk interior shows only resampling texture, with no doubled coastlines. A faint ring remains at the limb.
+
 ### Sun vector
 - A low-precision Sun formula (`src/math/astro.js`) is within about 0.21° of EPIC's `sun_j2000_position`. The difference is the current equinox versus J2000; it is used only for Hubble lighting.
 

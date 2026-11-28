@@ -10,6 +10,8 @@ import { createSunMoon } from './sunMoon.js';
 import { createSatellite } from './satellite.js';
 import { resolvePointing, createPointingVisual, pointingDiagnostics } from './pointing.js';
 import { animatePoses, applyPose, currentPose } from './flyIn.js';
+import { measureDisk } from './photoCalibration.js';
+import gsap from 'gsap';
 
 /** Scene scale presets (scene config, chosen by the observation's extras.scale). */
 export const PRESETS = {
@@ -64,6 +66,70 @@ export async function createScene(container) {
       worlds.set(presetName, { preset, root, earth, sky, sunMoon });
     }
     return worlds.get(presetName);
+  }
+
+  // ---- Surface photos (projected onto the globe) ----
+  const photoCache = new Map(); // url -> Promise<{ texture, disk }>
+  const PHOTO_CACHE_MAX = 5;
+  let photoEnabled = true;
+  let photoTween = null;
+
+  function loadSurfacePhoto(url) {
+    if (photoCache.has(url)) {
+      const p = photoCache.get(url);
+      photoCache.delete(url); // refresh LRU order
+      photoCache.set(url, p);
+      return p;
+    }
+    const p = (async () => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = url;
+      await img.decode();
+      const disk = measureDisk(img);
+      if (!disk) throw new Error('No Earth disk found in photo');
+      const texture = new THREE.Texture(img);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      texture.needsUpdate = true;
+      return { texture, disk };
+    })();
+    p.catch(() => photoCache.delete(url));
+    photoCache.set(url, p);
+    while (photoCache.size > PHOTO_CACHE_MAX) {
+      const oldest = photoCache.keys().next().value;
+      const old = photoCache.get(oldest);
+      photoCache.delete(oldest);
+      old.then(({ texture }) => {
+        if (!current || current.surfacePhoto !== texture) texture.dispose();
+      }).catch(() => {});
+    }
+    return p;
+  }
+
+  function fadePhoto(earth, to, duration = 0.6) {
+    if (photoTween) photoTween.kill();
+    photoTween = gsap.to(earth.photoUniforms.photoBlend, { value: to, duration, ease: 'power1.out' });
+  }
+
+  async function applySurfacePhoto(w, obs, satPos) {
+    const sp = obs.extras.surfacePhoto;
+    if (!sp) {
+      w.earth.clearPhoto();
+      return;
+    }
+    try {
+      const { texture, disk } = await loadSurfacePhoto(sp.url);
+      if (!current || current.obs !== obs) return; // a newer observation took over
+      const had = w.earth.photoUniforms.photoTex.value !== null;
+      w.earth.setPhoto(texture, satPos, disk);
+      current.surfacePhoto = texture;
+      current.photoDisk = disk;
+      if (photoEnabled) fadePhoto(w.earth, 1, had ? 0.25 : 0.6);
+    } catch (err) {
+      console.warn('Surface photo unavailable', err);
+      w.earth.clearPhoto();
+    }
   }
 
   const satCache = new Map(); // `${missionId}:${preset}` -> satellite
@@ -148,7 +214,9 @@ export async function createScene(container) {
     }
     const { preset, earth, sky, sunMoon } = w;
 
-    // Earth rotation and lighting
+    // Earth rotation and lighting. Drop the previous photo only when the new
+    // observation has none (otherwise it is swapped in place once loaded).
+    if (!obs.extras.surfacePhoto) earth.clearPhoto();
     earth.setGmst(gmstRad(obs.timestamp));
     const sunDir = sunMoon.update(obs.extras.sun, obs.extras.moon);
     if (sunDir) earth.setSunDir(sunDir);
@@ -229,7 +297,11 @@ export async function createScene(container) {
       annotations,
       diagnostics: pointingDiagnostics(obs, pointing.dirJ2000),
       modelSizeKm: preset.modelSize * preset.kmPerUnit, // drawn size of the (enlarged) model
+      surfacePhoto: null,
+      photoDisk: null,
     };
+    // Don't block on the photo: Blue Marble shows first, the photo fades in.
+    applySurfacePhoto(w, obs, satPos);
     return current;
   }
 
@@ -287,7 +359,10 @@ export async function createScene(container) {
   function frame() {
     clock.getDelta();
     if (controls.enabled) controls.update();
-    if (world) world.sky.update(camera);
+    if (world) {
+      world.sky.update(camera);
+      world.earth.syncAtmosphere();
+    }
     renderer.render(scene, camera);
     labelRenderer.render(scene, camera);
   }
@@ -311,6 +386,15 @@ export async function createScene(container) {
     stopAnim,
     setConstellations(v) {
       for (const w of worlds.values()) w.sky.setConstellations(v);
+    },
+    /** Show/hide the photo projected on the globe. */
+    setSurfacePhoto(on) {
+      photoEnabled = on;
+      if (world && current && current.surfacePhoto) fadePhoto(world.earth, on ? 1 : 0, 0.4);
+    },
+    /** Warm the cache (e.g. neighbours on the day slider). */
+    prefetchSurfacePhoto(url) {
+      if (url) loadSurfacePhoto(url).catch(() => {});
     },
     get current() {
       return current;

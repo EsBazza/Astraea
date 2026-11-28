@@ -21,6 +21,8 @@ const els = {
   skip: $('btn-skip'),
   explore: $('btn-explore'),
   constellations: $('chk-constellations'),
+  photoToggle: $('toggle-photo'),
+  photo: $('chk-photo'),
   timeline: $('timeline'),
   range: $('timeline-range'),
   rangeOut: $('timeline-out'),
@@ -210,6 +212,8 @@ async function selectPhoto(photoId, { fly = true } = {}) {
     setLoading(null);
     updateHud(current);
     setupTimeline();
+    els.photoToggle.hidden = !obs.extras.surfacePhoto;
+    prefetchNeighbours(photoId);
     if (DEBUG) {
       els.debug.hidden = false;
       renderDiagnostics(els.debug, current);
@@ -254,6 +258,16 @@ async function reveal(token = state.token) {
   setMode('revealed');
 }
 
+/** Warm the globe-photo cache for the slider's neighbours (date missions). */
+function prefetchNeighbours(photoId) {
+  if (!scene || state.mission.query.type !== 'date') return;
+  const i = state.photos.findIndex((p) => p.id === photoId);
+  for (const j of [i + 1, i - 1]) {
+    const p = state.photos[j];
+    if (p) scene.prefetchSurfacePhoto(p.imageUrl);
+  }
+}
+
 function wait(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -296,6 +310,8 @@ els.replay.addEventListener('click', replay);
 els.skip.addEventListener('click', skip);
 els.explore.addEventListener('click', explore);
 els.constellations.addEventListener('change', () => scene && scene.setConstellations(els.constellations.checked));
+els.photo.addEventListener('change', () => scene && scene.setSurfacePhoto(els.photo.checked));
+if (params.has('diff')) els.overlay.classList.add('diff'); // debug: photo minus render
 
 let scrubTimer = null;
 els.range.addEventListener('input', () => {

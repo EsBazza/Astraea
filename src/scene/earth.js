@@ -17,13 +17,13 @@ void main() {
 }`;
 const atmosphereFS = `#include <common>
 #include <logdepthbuf_pars_fragment>
-uniform vec3 sunDir; varying vec3 vNormalW; varying vec3 vPosW;
+uniform vec3 sunDir; uniform float strength; varying vec3 vNormalW; varying vec3 vPosW;
 void main() {
   #include <logdepthbuf_fragment>
   vec3 v = normalize(cameraPosition - vPosW);
   float rim = pow(1.0 - abs(dot(vNormalW, v)), 3.0);
   float day = smoothstep(-0.25, 0.4, dot(vNormalW, sunDir));
-  vec3 c = vec3(0.35, 0.62, 1.0) * rim * (0.08 + 1.1 * day);
+  vec3 c = vec3(0.35, 0.62, 1.0) * rim * (0.08 + 1.1 * day) * strength;
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -39,13 +39,57 @@ export function createEarth(kmPerUnit, texture) {
   const fixed = new THREE.Group(); // rotates with the Earth
   group.add(fixed);
 
-  const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(radius, 128, 64),
-    new THREE.MeshPhongMaterial({ map: texture, shininess: 6, specular: new THREE.Color(0x1a2433) }),
-  );
+  // Surface photo projection: a real full-disk photo (e.g. EPIC) is projected
+  // back onto the globe from the camera position it was taken from. Mirrors
+  // photoTangent() in math/frames.js. The photo already contains sunlight, so
+  // it replaces the lit color (no double shading), fading out toward the limb.
+  const photo = {
+    photoTex: { value: null },
+    photoView: { value: new THREE.Matrix4() },
+    photoCenter: { value: new THREE.Vector2(0.5, 0.5) },
+    photoScale: { value: new THREE.Vector2(1, 1) },
+    photoCamPos: { value: new THREE.Vector3() },
+    photoBlend: { value: 0 },
+  };
+  const material = new THREE.MeshPhongMaterial({ map: texture, shininess: 6, specular: new THREE.Color(0x1a2433) });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, photo);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPhotoWorld;\nvarying vec3 vPhotoNormal;')
+      .replace(
+        '#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nvPhotoWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPhotoNormal = normalize(mat3(modelMatrix) * objectNormal);',
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform sampler2D photoTex; uniform mat4 photoView; uniform vec2 photoCenter; uniform vec2 photoScale;
+uniform vec3 photoCamPos; uniform float photoBlend;
+varying vec3 vPhotoWorld; varying vec3 vPhotoNormal;`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `if (photoBlend > 0.0) {
+  vec4 pv = photoView * vec4(vPhotoWorld, 1.0);
+  if (pv.z < 0.0) {
+    vec2 uv = photoCenter + (pv.xy / -pv.z) * photoScale;
+    float facing = dot(normalize(vPhotoNormal), normalize(photoCamPos - vPhotoWorld));
+    float w = smoothstep(0.0, 0.08, facing);
+    if (w > 0.0 && uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+      outgoingLight = mix(outgoingLight, texture2D(photoTex, uv).rgb, w * photoBlend);
+    }
+  }
+}
+#include <opaque_fragment>`,
+      );
+  };
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 128, 64), material);
   fixed.add(mesh);
 
-  const atmoUniforms = { sunDir: { value: new THREE.Vector3(1, 0, 0) } };
+  // The real photo already shows the atmosphere's haze at the limb, so the
+  // synthetic glow is toned down while a photo is applied (see photoBlend).
+  const atmoUniforms = { sunDir: { value: new THREE.Vector3(1, 0, 0) }, strength: { value: 1 } };
   const atmosphere = new THREE.Mesh(
     new THREE.SphereGeometry(radius * 1.018, 96, 48),
     new THREE.ShaderMaterial({
@@ -71,6 +115,36 @@ export function createEarth(kmPerUnit, texture) {
     },
     setSunDir(dirThree) {
       atmoUniforms.sunDir.value.copy(dirThree).normalize();
+    },
+    /**
+     * Project a full-disk photo taken from `camPos` (scene units, looking at
+     * Earth's center, north-up) onto the globe.
+     * @param {THREE.Texture} tex
+     * @param {THREE.Vector3} camPos
+     * @param {{cx:number, cy:number, r:number}} disk measured disk (fractions, from top-left)
+     */
+    setPhoto(tex, camPos, disk) {
+      const cam = new THREE.PerspectiveCamera();
+      cam.up.set(0, 1, 0);
+      cam.position.copy(camPos);
+      cam.lookAt(0, 0, 0);
+      cam.updateMatrixWorld(true);
+      photo.photoView.value.copy(cam.matrixWorldInverse);
+      photo.photoCamPos.value.copy(camPos);
+      const tanLimb = Math.tan(Math.asin(radius / camPos.length()));
+      const aspect = tex.image ? tex.image.width / tex.image.height : 1;
+      photo.photoScale.value.set(disk.r / tanLimb, (disk.r * aspect) / tanLimb);
+      photo.photoCenter.value.set(disk.cx, 1 - disk.cy); // texture v runs bottom-up
+      photo.photoTex.value = tex;
+    },
+    clearPhoto() {
+      photo.photoBlend.value = 0;
+      photo.photoTex.value = null;
+    },
+    photoUniforms: photo,
+    /** call each frame: glow fades as the photo fades in */
+    syncAtmosphere() {
+      atmoUniforms.strength.value = 1 - 0.75 * photo.photoBlend.value;
     },
     /** Earth-fixed (local) position for a lat/lon, slightly above the surface. */
     localPoint(lat, lon, lift = 1.002) {

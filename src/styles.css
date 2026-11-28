@@ -248,6 +248,10 @@ a { color: var(--accent); }
 .overlay.shown { opacity: 1; }
 .overlay figure { margin: 0; position: absolute; inset: 0; display: grid; place-items: center; }
 .overlay figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+/* ?diff=1 debug: show |photo − render| instead of the photo */
+/* (the overlay is its own stacking context, so the blend goes on it) */
+.overlay.diff { background: transparent; mix-blend-mode: difference; }
+.overlay.diff .card { display: none; }
 .overlay .img-error { color: var(--muted); text-align: center; padding: 24px; }
 .overlay .card {
   position: absolute;

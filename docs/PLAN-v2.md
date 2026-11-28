@@ -182,6 +182,13 @@ A Space-Track account. The user runs the script once, or gives the credentials f
 
 ---
 
+## Status
+- **V1 done** (2026-11-28): `api/nasa-image`, `skyPatchBasis`, `photoTangent`, with tests.
+- **V2 done** (2026-11-28):
+  - The EPIC photo is projected on the globe; the disk is measured per image at runtime instead of by a calibration script.
+  - "Photo on globe" toggle, neighbor prefetch for the day slider, `?diff=1` debug view.
+- **V6 done early** (2026-11-28): Space-Track history fetched once, all 17 targets on historical element sets, local-only.
+
 ## Order and milestones
 | # | Milestone | Depends on |
 |---|---|---|
