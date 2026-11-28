@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-28T10:29:12.548Z",
+ "generated": "2026-11-28T16:24:25.743Z",
  "source": "MAST Mast.Caom.Filtered.Position",
  "radiusDeg": 0.1,
  "observations": {
@@ -226,6 +226,177 @@
    "t_max": 55124.23955805,
    "instrument_name": "WFC3/UVIS",
    "filters": "F336W",
+   "inWindow": true
+  },
+  "hudf": {
+   "obs_id": "j8e679010",
+   "target_name": "CDF-SOUTH-GOODS-TILE-NORM2-1",
+   "t_min": 52671.05125019676,
+   "t_max": 52671.06509278935,
+   "instrument_name": "ACS/WFC",
+   "filters": "F606W",
+   "inWindow": true
+  },
+  "xdf": {
+   "obs_id": "hst_9425_02_acs_wfc_f435w_j8e602",
+   "target_name": "CDF-SOUTH-GOODS-TILE-NORM-1",
+   "t_min": 52484.71172181,
+   "t_max": 52484.91325061,
+   "instrument_name": "ACS/WFC",
+   "filters": "F435W",
+   "inWindow": true
+  },
+  "catseye": {
+   "obs_id": "j8ck01010",
+   "target_name": "NGC6543",
+   "t_min": 52398.65347989583,
+   "t_max": 52398.6631559838,
+   "instrument_name": "ACS/WFC",
+   "filters": "FR388N",
+   "inWindow": true
+  },
+  "helix": {
+   "obs_id": "o6l902weq",
+   "target_name": "NGC7293-ACQSTARB",
+   "t_min": 52542.30432430556,
+   "t_max": 52542.30640952546,
+   "instrument_name": "STIS/CCD",
+   "filters": "MIRVIS",
+   "inWindow": true
+  },
+  "bubble": {
+   "obs_id": "ocmv53hmq",
+   "target_name": "HD220057",
+   "t_min": 57348.57698434028,
+   "t_max": 57348.57901142361,
+   "instrument_name": "STIS/CCD",
+   "filters": "MIRVIS",
+   "inWindow": true
+  },
+  "hourglass": {
+   "obs_id": "hst_6221_01_wfpc2_pc_f656n_u2rc01",
+   "target_name": "MYCN18",
+   "t_min": 49928.89811414,
+   "t_max": 49928.90505858,
+   "instrument_name": "WFPC2/PC",
+   "filters": "F656N",
+   "inWindow": true
+  },
+  "westerlund2": {
+   "obs_id": "jcs711010",
+   "target_name": "WESTERLUND-2",
+   "t_min": 56986.70072554398,
+   "t_max": 56986.722496296294,
+   "instrument_name": "ACS/WFC",
+   "filters": "F814W",
+   "inWindow": true
+  },
+  "monkeyhead": {
+   "obs_id": "hst_13623_01_wfc3_ir_f105w_ichx01",
+   "target_name": "NGC-2174",
+   "t_min": 56695.2514422,
+   "t_max": 56695.3262448,
+   "instrument_name": "WFC3/IR",
+   "filters": "F105W",
+   "inWindow": true
+  },
+  "southerncrab": {
+   "obs_id": "hst_15677_01_wfc3_uvis_f656n_idyh01",
+   "target_name": "WRAY-16-147",
+   "t_min": 58553.54264567,
+   "t_max": 58553.73563176,
+   "instrument_name": "WFC3/UVIS",
+   "filters": "F656N",
+   "inWindow": true
+  },
+  "arp273": {
+   "obs_id": "hst_12326_21_wfc3_uvis_f600lp_ibkx21",
+   "target_name": "UGC-1810",
+   "t_min": 55547.26791194,
+   "t_max": 55547.42563174,
+   "instrument_name": "WFC3/UVIS",
+   "filters": "F600LP",
+   "inWindow": true
+  },
+  "stephan": {
+   "obs_id": "iacr01j2q",
+   "target_name": "NGC-7318B-UVIS1",
+   "t_min": 55036.36410428241,
+   "t_max": 55036.371048877314,
+   "instrument_name": "WFC3/UVIS",
+   "filters": "F814W",
+   "inWindow": true
+  },
+  "centaurusa": {
+   "obs_id": "ib6wrc040",
+   "target_name": "NGC-5128",
+   "t_min": 55383.52915833333,
+   "t_max": 55383.551658136574,
+   "instrument_name": "WFC3/UVIS",
+   "filters": "F657N",
+   "inWindow": true
+  },
+  "m101": {
+   "obs_id": "hst_5397_01_wfpc2_pc_f555w_u27801",
+   "target_name": "NGC5457-FLD1",
+   "t_min": 49433.93353648,
+   "t_max": 49433.94742537,
+   "instrument_name": "WFPC2/PC",
+   "filters": "F555W",
+   "inWindow": true
+  },
+  "ngc1300": {
+   "obs_id": "hst_10342_01_acs_wfc_f555w_j93s01",
+   "target_name": "NGC1300-POS1",
+   "t_min": 53269.53814714,
+   "t_max": 53269.68077519,
+   "instrument_name": "ACS/WFC",
+   "filters": "F555W",
+   "inWindow": true
+  },
+  "hoag": {
+   "obs_id": "hst_9260_01_wfpc2_pc_f606w_u6iu01",
+   "target_name": "HOAGSOBJECT",
+   "t_min": 52099.11058877,
+   "t_max": 52099.11232488,
+   "instrument_name": "WFPC2/PC",
+   "filters": "F606W",
+   "inWindow": true
+  },
+  "v838": {
+   "obs_id": "hst_10089_01_acs_wfc_f814w_j8wt01",
+   "target_name": "V838-MON",
+   "t_min": 53043.44807461,
+   "t_max": 53043.44924378,
+   "instrument_name": "ACS/WFC",
+   "filters": "F814W",
+   "inWindow": true
+  },
+  "redrectangle": {
+   "obs_id": "o50c02ndq",
+   "target_name": "HD44179",
+   "t_min": 51221.53524255787,
+   "t_max": 51221.53723515046,
+   "instrument_name": "STIS/CCD",
+   "filters": "MIRVIS",
+   "inWindow": true
+  },
+  "veil": {
+   "obs_id": "hst_14056_01_wfc3_uvis_f555w_icsv01",
+   "target_name": "NGC-6960-VEIL",
+   "t_min": 57126.86474543,
+   "t_max": 57126.99644671,
+   "instrument_name": "WFC3/UVIS",
+   "filters": "F555W",
+   "inWindow": true
+  },
+  "abell370": {
+   "obs_id": "idm96a030",
+   "target_name": "ABELL-370",
+   "t_min": 58320.90140697917,
+   "t_max": 58320.924947719905,
+   "instrument_name": "WFC3/IR",
+   "filters": "F125W",
    "inWindow": true
   }
  }

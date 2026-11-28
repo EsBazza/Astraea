@@ -34,6 +34,26 @@ export const CURATED = [
   { id: 'triangulum', title: 'Triangulum Galaxy panorama', esaId: 'heic1901a', resolveName: 'M33', years: [2017, 2018] },
   { id: 'lagoon28', title: 'Lagoon Nebula (28th anniversary)', esaId: 'heic1808a', resolveName: 'M8', years: [2018, 2018] },
   { id: 'tarantulaclose', title: 'Close-up of the Tarantula', esaId: 'heic1105a', resolveName: '30 Doradus', years: [2009, 2011] },
+  // v3 additions: famous releases (kept only if their ESA page has registration)
+  { id: 'hudf', title: 'Hubble Ultra Deep Field', esaId: 'heic0406a', resolveName: 'HUDF', years: [2003, 2004] },
+  { id: 'xdf', title: 'Hubble eXtreme Deep Field', esaId: 'heic1214a', resolveName: 'HUDF', years: [2002, 2012] },
+  { id: 'catseye', title: "Cat's Eye Nebula", esaId: 'heic0414a', resolveName: 'NGC 6543', years: [2002, 2004] },
+  { id: 'helix', title: 'Helix Nebula', esaId: 'opo0432d', resolveName: 'NGC 7293', years: [2002, 2003] },
+  { id: 'bubble', title: 'Bubble Nebula', esaId: 'heic1608a', resolveName: 'NGC 7635', years: [2015, 2016] },
+  { id: 'hourglass', title: 'Hourglass Nebula', esaId: 'opo9607a', resolveName: 'MyCn 18', years: [1995, 1996] },
+  { id: 'westerlund2', title: 'Westerlund 2 (25th anniversary)', esaId: 'heic1509a', resolveName: 'Westerlund 2', years: [2014, 2014] },
+  { id: 'monkeyhead', title: 'Monkey Head Nebula (24th anniversary)', esaId: 'heic1406a', resolveName: 'NGC 2174', years: [2014, 2014] },
+  { id: 'southerncrab', title: 'Southern Crab Nebula (29th anniversary)', esaId: 'heic1907a', resolveName: 'Hen 2-104', years: [2019, 2019] },
+  { id: 'arp273', title: 'Arp 273, a rose made of galaxies', esaId: 'heic1107a', resolveName: 'Arp 273', years: [2010, 2010] },
+  { id: 'stephan', title: "Stephan's Quintet", esaId: 'heic0910i', resolveName: "Stephan's Quintet", years: [2009, 2009] },
+  { id: 'centaurusa', title: 'Centaurus A', esaId: 'heic1110a', resolveName: 'NGC 5128', years: [2010, 2011] },
+  { id: 'm101', title: 'Pinwheel Galaxy M101', esaId: 'heic0602a', resolveName: 'M101', years: [1994, 2003] },
+  { id: 'ngc1300', title: 'Barred spiral galaxy NGC 1300', esaId: 'opo0501a', resolveName: 'NGC 1300', years: [2004, 2004] },
+  { id: 'hoag', title: "Hoag's Object", esaId: 'opo0221a', resolveName: "Hoag's Object", years: [2001, 2001] },
+  { id: 'v838', title: 'Light echo of V838 Monocerotis', esaId: 'heic0503a', resolveName: 'V838 Mon', years: [2004, 2004] },
+  { id: 'redrectangle', title: 'Red Rectangle', esaId: 'heic0408a', resolveName: 'Red Rectangle', years: [1999, 2002] },
+  { id: 'veil', title: 'Veil Nebula', esaId: 'heic1520a', resolveName: 'NGC 6960', years: [2015, 2015] },
+  { id: 'abell370', title: 'Galaxy cluster Abell 370', esaId: 'heic1816a', resolveName: 'Abell 370', years: [2018, 2018] },
 ];
 
 import { REGISTRATION } from './registration.js';

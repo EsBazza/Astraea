@@ -5,7 +5,7 @@ Pick a NASA photo and watch a 3D replay of how it was taken. The app shows the s
 - **DSCOVR / EPIC**: Earth from the L1 point, about 1.5 million km away. Every EPIC photo since 2015 is available, by date.
   - The photo is projected onto the 3D globe, and the day slider becomes a real-cloud time-lapse.
   - Moon crossings are flagged.
-- **Hubble**: 25 curated ESA/Hubble pictures, or search all of them. Each zooms from a sky survey into the picture at its true place on the sky.
+- **Hubble**: 44 curated ESA/Hubble pictures, or search all of them. Each zooms from a sky survey into the picture at its true place on the sky.
 - **Hubble archive**: type a target to list Hubble Legacy Archive images of it, then replay any one at its exact time and pointing.
 - **Planets**: the Sun, Moon and planets through a telescope from any place and time.
   - Positions, phases, sizes, spin axes, Saturn's rings and Jupiter's moons are computed for that moment.
