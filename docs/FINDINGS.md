@@ -116,6 +116,16 @@ No chosen source needs a key. `.env.example` keeps `NASA_API_KEY` only for an op
 ### Textures and star data
 - eoimages.gsfc.nasa.gov (Blue Marble) refused connections, and svs.gsfc.nasa.gov (Deep Star Maps) returned 403. The Earth texture is three.js's `earth_atmos_2048.jpg` (Blue Marble derived, MIT repo). Stars and constellation lines come from **d3-celestial** (BSD-3-Clause, from Hipparcos, mag ≤ 6), drawn as real points: 5,044 stars and 88 constellations. Its license is included and credited.
 
+### Space-Track.org (historical Hubble TLEs)
+Read from space-track.org/documentation (2026-11-28). The full user agreement and the REST rules pages are behind login and were only partly readable.
+- **Rate limits:** "Limit API queries to less than 30 requests per 1 minute(s) and 300 requests per 1 hour(s)". The **gp_history** class is limited to **"1 / lifetime"** per object: "Once you download an object's history, you need to store it on your own servers; do not download it again." Accounts can be suspended for violations.
+- So `scripts/fetch-hst-history.mjs` makes exactly one combined login+query request for NORAD 20580's whole history, saves it to `data/private/` (git-ignored), and refuses to run again. `scripts/pick-hst-tles.mjs` then works offline from that file.
+- **Redistribution is unclear.**
+  - For: "USSPACECOM has provided express blanket approval for transfer/redistribution of basic SSA data" (TLEs/OMMs are basic SSA data), "conditioned on appropriate citation."
+  - Against: the user agreement (summarized, not read verbatim) says users agree not to transfer data "or the analysis of data" to other entities without approval.
+  - **Decision:** Space-Track data and the derived `hst-tles.local.json` stay local and out of git. Before any public deploy, get written confirmation (SPOC.SPACE.DataSharing@spaceforce.mil) or fall back to CelesTrak-only orbits. Credit: "Orbital data courtesy of Space-Track.org / USSPACECOM".
+- **Login:** `POST https://www.space-track.org/ajaxauth/login` with form fields `identity`, `password` and an optional `query` (login and query in one request). This is the commonly documented pattern, **not verified** from the docs pages, which are behind login; the script checks the response and saves nothing on failure.
+
 ## 6. Still open
 - DSCOVR model roll about the boresight (cosmetic).
 - Historical Hubble TLEs (space-track.org) for exact old orbit positions.

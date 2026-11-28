@@ -6,6 +6,11 @@ import { getJson } from '../http.js';
 import { TARGETS, imageUrls } from './targets.js';
 import OBSERVATIONS from './observations.json';
 
+// Historical element sets from Space-Track (scripts/pick-hst-tles.mjs). The file
+// is local-only (git-ignored); the glob resolves to {} when it does not exist.
+const localTles = Object.values(import.meta.glob('./hst-tles.local.json', { eager: true, import: 'default' }))[0];
+const HISTORICAL_TLES = (localTles && localTles.tles) || {};
+
 const HST_NORAD = '20580';
 const TLE_VALID_DAYS = 14;
 const SEARCH_RADIUS_DEG = 0.1;
@@ -107,7 +112,10 @@ export default {
     const urls = imageUrls(t.nasaId);
     const approxNotes = [];
 
-    const [obs, tle] = await Promise.all([findObservation(t), loadTle()]);
+    const [obs, tle] = await Promise.all([
+      findObservation(t),
+      HISTORICAL_TLES[photoId] ? Promise.resolve(null) : loadTle(),
+    ]);
 
     let timestamp;
     if (obs) {
@@ -120,7 +128,9 @@ export default {
 
     // Orbit: propagate the current TLE. A TLE is only accurate for ~2 weeks
     // around its epoch, so older times give an illustrative orbit position.
-    const satrec = twoline2satrec(tle.line1, tle.line2);
+    // Prefer the historical element set (epoch within ~3 days of the observation).
+    const hist = HISTORICAL_TLES[photoId];
+    const satrec = hist ? twoline2satrec(hist.line1, hist.line2) : twoline2satrec(tle.line1, tle.line2);
     const epoch = mjdToDate(satrec.jdsatepoch + (satrec.jdsatepochF || 0) - 2400000.5);
     const ageDays = Math.abs(timestamp - epoch) / MS_DAY;
     let pv;
@@ -188,6 +198,7 @@ export default {
           ['Instrument', obs ? `${obs.instrument_name}${obs.filters ? ' · ' + obs.filters : ''}` : '—'],
           ['MAST observation', obs ? obs.obs_id : '—'],
           ['Altitude', `${Math.round(altKm)} km`],
+          ['Orbit data', hist ? 'Space-Track.org / USSPACECOM (historical)' : 'CelesTrak (current elements)'],
           ['Image', t.nasaId],
         ],
       },
