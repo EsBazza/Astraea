@@ -100,8 +100,9 @@ if (photoBlend > 0.0) {
       // lies between the camera and this surface point
       if (b < 0.0 && -b < L) {
         float dmin = sqrt(max(0.0, dot(oc, oc) - b * b));
-        // soft edge just outside the limb covers the photo's blurred lunar edge
-        w *= smoothstep(photoOccluder.w, photoOccluder.w * 1.07, dmin);
+        // soft edge outside the limb covers the photo's blurred, JPEG-ragged lunar
+        // edge (plus the small offset between the photo's and the model's Moon)
+        w *= smoothstep(photoOccluder.w * 1.02, photoOccluder.w * 1.15, dmin);
       }
     }
     if (w > 0.0 && uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {

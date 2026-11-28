@@ -202,13 +202,28 @@ async function loadPhotos({ autoSelect } = {}) {
     renderMessage(els.gallery, mission.query.emptyLabel || 'Search to see photos.');
     return;
   }
-  if (mission.query.loadingText && query.q) renderMessage(els.gallery, mission.query.loadingText);
-  else renderSkeleton(els.gallery);
+  let ticker = null;
+  if (mission.query.loadingText && query.q) {
+    // slow sources (MAST): show elapsed time so a long wait doesn't look frozen
+    renderMessage(els.gallery, mission.query.loadingText);
+    const msg = els.gallery.querySelector('.gallery-msg');
+    const t0 = Date.now();
+    ticker = setInterval(() => {
+      if (!msg.isConnected) return clearInterval(ticker);
+      msg.textContent = `${mission.query.loadingText} (${Math.round((Date.now() - t0) / 1000)} s)`;
+    }, 1000);
+  } else {
+    renderSkeleton(els.gallery);
+  }
   try {
-    const photos = await mission.listPhotos(query);
+    const photos = await mission.listPhotos(query).finally(() => clearInterval(ticker));
     if (state.mission !== mission || state.query !== query) return;
     state.photos = photos;
-    renderGallery(els.gallery, photos, { selectedId: state.photoId, onSelect: (p) => selectPhoto(p.id) });
+    renderGallery(els.gallery, photos, {
+      selectedId: state.photoId,
+      onSelect: (p) => selectPhoto(p.id),
+      onHover: (p) => mission.prefetch && mission.prefetch(p.id),
+    });
     setupTimeline();
     if (autoSelect && photos.some((p) => p.id === autoSelect)) selectPhoto(autoSelect);
   } catch (err) {
@@ -230,6 +245,7 @@ function setupTimeline() {
 async function selectPhoto(photoId, { fly = true } = {}) {
   const token = ++state.token;
   const mission = state.mission;
+  if (mission.prefetch) mission.prefetch(photoId); // head start on sky layers
   state.photoId = photoId;
   markSelected(els.gallery, photoId);
   syncUrl();

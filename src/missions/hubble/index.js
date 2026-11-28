@@ -2,7 +2,7 @@
 // default, any picture via search), MAST observation times, Hubble's orbit.
 import { dateToMjd, mjdToDate } from '../../math/basic.js';
 import { sunPositionKm } from '../../math/astro.js';
-import { surveyLayer } from '../../data/hips.js';
+import { surveyLayer, prefetchLayer } from '../../data/hips.js';
 import { getJson } from '../http.js';
 import { TARGETS, esaUrls } from './targets.js';
 import { hubbleAt, fmtUtc, fmtRa, fmtDec } from './orbit.js';
@@ -120,6 +120,17 @@ export default {
 
   async defaultQuery() {
     return { q: '' };
+  },
+
+  /** Hover/focus on a tile: warm the caches the replay will need. */
+  prefetch(photoId) {
+    const t = TARGETS.find((x) => x.id === photoId);
+    if (t) {
+      skyLayers(t).forEach(prefetchLayer);
+      return;
+    }
+    const m = /^esa:([a-z0-9]+)$/.exec(photoId || '');
+    if (m) getJson(`/api/esa?op=registration&id=${m[1]}`).catch(() => {});
   },
 
   async listPhotos({ q } = {}) {

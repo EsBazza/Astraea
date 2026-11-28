@@ -262,7 +262,7 @@ export async function createScene(container) {
     if (sunDir) earth.setSunDir(sunDir);
     earth.setPhotoOccluder(
       obs.extras.moon ? j2000ToThree(obs.extras.moon).multiplyScalar(1 / preset.kmPerUnit) : null,
-      1737.4 / preset.kmPerUnit, // the shader feathers 7% beyond the limb
+      1737.4 / preset.kmPerUnit, // the shader feathers 2–15% beyond the limb
     );
     sky.setSun(sunDir);
 

@@ -202,6 +202,11 @@ A Space-Track account. The user runs the script once, or gives the credentials f
   - Main bundle 19.5 KB gzip; three.js and the scene in their own chunks, satellite.js and the debug panel loaded on demand.
   - Share button (Web Share, or copy link).
   - Deploy (D6) still on hold by decision.
+- **Finishing pass** (2026-11-28):
+  - Cached survey proxy, plus prefetch on hover.
+  - Elapsed-time counter on slow archive searches.
+  - Wider Moon-limb feather; the remaining edge is EPIC's real colour fringe.
+  - Only open item: deploy, on hold by decision. Space-Track redistribution terms must be confirmed before any public deploy.
 - **V6 done early** (2026-11-28): Space-Track history fetched once, all 17 targets on historical element sets, local-only.
 
 ## Order and milestones

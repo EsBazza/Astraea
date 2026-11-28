@@ -4,7 +4,7 @@
 // image from the Hubble Legacy Archive (HLA) when one exists.
 import { mjdToDate } from '../../math/basic.js';
 import { sunPositionKm } from '../../math/astro.js';
-import { surveyLayer } from '../../data/hips.js';
+import { surveyLayer, prefetchLayer } from '../../data/hips.js';
 import { getJson } from '../http.js';
 import { isUsableImage } from '../../data/imageCheck.js';
 import { hubbleAt, fmtUtc, fmtRa, fmtDec } from '../hubble/orbit.js';
@@ -53,6 +53,12 @@ export default {
 
   async defaultQuery() {
     return { q: '' };
+  },
+
+  /** Hover/focus on a tile: start the survey cutout early. */
+  prefetch(photoId) {
+    const o = byId.get(photoId);
+    if (o) prefetchLayer(surveyLayer(o.s_ra, o.s_dec, Math.max(0.25, fovFor(o.instrument_name) * 6)));
   },
 
   async listPhotos({ q } = {}) {

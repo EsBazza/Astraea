@@ -31,7 +31,7 @@ export function renderMessage(el, text, retry) {
  * @param {import('../missions/types.js').Photo[]} photos
  * @param {{ selectedId?: string, onSelect: (p: import('../missions/types.js').Photo) => void }} opts
  */
-export function renderGallery(el, photos, { selectedId, onSelect }) {
+export function renderGallery(el, photos, { selectedId, onSelect, onHover }) {
   if (!photos.length) {
     renderMessage(el, 'No photos for this selection.');
     return;
@@ -78,6 +78,12 @@ export function renderGallery(el, photos, { selectedId, onSelect }) {
       }
       b.append(img, cap);
       b.addEventListener('click', () => onSelect(p));
+      if (onHover) {
+        // warm caches before the click (once per tile)
+        const warm = () => onHover(p);
+        b.addEventListener('pointerenter', warm, { once: true });
+        b.addEventListener('focus', warm, { once: true });
+      }
       return b;
     }),
   );

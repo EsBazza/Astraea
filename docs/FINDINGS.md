@@ -138,7 +138,12 @@ No chosen source needs a key. `.env.example` keeps `NASA_API_KEY` only for an op
 - `scripts/find-epic-transits.mjs` scanned all 3,696 days and 11 years of EPIC metadata. For each photo it computes the Moon–Earth angular separation as seen from DSCOVR and compares it with both angular radii; the Moon must also be nearer than Earth.
 - The current "natural" collection has **one** crossing day: **2021-02-11** (11 photos, up to the whole lunar disc over Earth). The found photo shows the Moon in front of Earth.
 - No other photo has the Moon anywhere in EPIC's 0.62° field. The well-known 2015-07-16 and 2016-07-05 crossings are **not** in this collection (those dates return no photos).
-- **Photo projection during a crossing:** the photo contains the Moon's disc. The globe shader skips photo pixels whose line of sight from DSCOVR passes within the Moon's limb, with a 7% feather, and falls back to Blue Marble there.
+- **Photo projection during a crossing:** the photo contains the Moon's disc. The globe shader skips photo pixels whose line of sight from DSCOVR passes within the Moon's limb, feathered from 2% to 15% beyond it, and falls back to Blue Marble there.
+- **Limb fringe is real:** EPIC exposes its colour filters one after another, and the Moon moves between them. The real 2021-02-11 photo therefore has a yellow-green fringe on the trailing lunar limb (checked in a crop of the 2048 px PNG). The faint dotted edge left in the 3D view is that fringe as rendered from the 1080 px JPEG, not a rendering bug.
+
+### Sky survey latency
+- hips2fits sends **no cache headers** and takes about 3 s per cutout, even on a repeat request. `/api/hips` proxies it with a 30-day server cache (3.1 s cold, 0.2 s cached) and lets browsers cache the result for 30 days.
+- Hovering or focusing a gallery tile prefetches its sky layers, so the cutout is usually ready before the zoom starts. Alignment was re-checked through the proxy (Pillars).
 
 ### Hubble archive and search (V5)
 - **MAST preview downloads** (`/api/v0.1/Download/file?uri=mast:HST/product/..._drz.jpg`) take **40–90 s** for about 1 MB, which is unusable interactively.
