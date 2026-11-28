@@ -90,16 +90,17 @@ export function pointingDiagnostics(obs, dirJ2000) {
  * @param {number} args.skyRadius
  * @returns {{ group: THREE.Group, kind: 'cone'|'line', hitPoint: THREE.Vector3|null, lookTarget: THREE.Vector3 }}
  */
-export function createPointingVisual({ satPos, dir, earthRadius, fovDeg, skyRadius }) {
+export function createPointingVisual({ satPos, dir, earthRadius, fovDeg, skyRadius, fromSurface = false }) {
   const group = new THREE.Group();
   group.name = 'pointing';
 
-  const hitJ = raySphere(threeToJ2000(satPos), threeToJ2000(dir), earthRadius);
+  const hitJ = fromSurface ? null : raySphere(threeToJ2000(satPos), threeToJ2000(dir), earthRadius);
   const hitPoint = hitJ ? j2000ToThree(hitJ) : null;
   // Distance along the ray to Earth's closest approach (for near-misses).
   const along = -satPos.dot(dir);
   const missDist = satPos.clone().addScaledVector(dir, along).length();
-  const earthward = along > 0 && missDist < earthRadius * 3;
+  // (an observer on the ground always looks at the sky, never "at Earth")
+  const earthward = !fromSurface && along > 0 && missDist < earthRadius * 3;
 
   if (earthward) {
     // View cone out to Earth's far side.

@@ -112,7 +112,7 @@ function makeGlowTexture() {
   return tex;
 }
 
-function makeRingTexture() {
+export function makeRingTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
@@ -395,6 +395,7 @@ void main() {
           const moon = new THREE.Mesh(new THREE.SphereGeometry(m.radiusKm * s, 24, 12), litMaterial(0xbdb5a8, L));
           moon.position.copy(j2000ToThree(m.centerKm).multiplyScalar(s));
           const l = label(m.name, 'label-moonlet');
+          l.userData.telescopeOnly = true; // only readable once zoomed in
           moon.add(l);
           sys.add(moon);
         }
@@ -507,6 +508,11 @@ void main() {
     /** keep the sky centered on the camera (no parallax) */
     update(camera) {
       group.position.copy(camera.position);
+      // moon labels crowd the planet in wide views; show them in the telescope only
+      const zoomed = camera.fov < 2;
+      bodyGroup.traverse((o) => {
+        if (o.userData.telescopeOnly) o.visible = zoomed;
+      });
     },
   };
 }

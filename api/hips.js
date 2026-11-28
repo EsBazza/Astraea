@@ -36,7 +36,13 @@ export default async function handler(req, res) {
         dec: String(dec),
         format: 'jpg',
       });
-      const r = await upstream(`${BASE}?${params}`, { timeoutMs: 40000 });
+      // CDS is sometimes slow to accept connections; one retry rides out most blips
+      let r;
+      try {
+        r = await upstream(`${BASE}?${params}`, { timeoutMs: 40000 });
+      } catch {
+        r = await upstream(`${BASE}?${params}`, { timeoutMs: 40000 });
+      }
       const b = Buffer.from(await r.arrayBuffer());
       return { value: b, size: b.length };
     });

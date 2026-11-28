@@ -367,7 +367,7 @@ function explore() {
   if (!scene || !scene.current) return;
   state.token++;
   overlay.hide();
-  scene.goTo('overview');
+  scene.goTo('explore'); // wide context view, not the establishing shot
   setMode('explore');
 }
 

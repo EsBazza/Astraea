@@ -5,7 +5,7 @@ import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { j2000ToThree, gmstRad, skyPatchBasis } from '../math/frames.js';
 import { createEarth } from './earth.js';
-import { createSky, label } from './sky.js';
+import { createSky, label, makeRingTexture } from './sky.js';
 import { createSunMoon } from './sunMoon.js';
 import { createSatellite } from './satellite.js';
 import { resolvePointing, createPointingVisual, pointingDiagnostics } from './pointing.js';
@@ -139,6 +139,7 @@ export async function createScene(container) {
   }
 
   const satCache = new Map(); // `${missionId}:${preset}` -> satellite
+  const ringTexture = makeRingTexture(); // surface markers
   let world = null;
   let current = null; // { obs, mission, sat, pointing, visual, poses, diagnostics }
   let dynamic = new THREE.Group(); // per-observation objects
@@ -149,6 +150,10 @@ export async function createScene(container) {
   function setLabels(on) {
     labelsOn = on;
     labelRenderer.domElement.style.opacity = on ? '1' : '0';
+  }
+
+  function setEarthVisible(v) {
+    if (world) world.earth.group.visible = v;
   }
 
   /** Cone, markers and the sky target ring; hidden in the instrument's view. */
@@ -200,6 +205,80 @@ export async function createScene(container) {
     chase.up = up.clone();
     pov.up = up.clone();
     return { overview, chase, pov, up };
+  }
+
+  /**
+   * The cinematic shot list.
+   *  Spacecraft: establishing orbit around the model → over its shoulder toward
+   *              the target → zoom through the instrument.
+   *  Observer:   Earth from space centred on the location → descend to it →
+   *              tilt up from the ground to the sky → naked-eye view → telescope.
+   * `explore` keeps the wide context view for Free look.
+   */
+  function buildShots(poses, { satPos, dir, lookTarget, preset, earthRadius, observer }) {
+    const explore = poses.overview;
+    const tail = (poses.wide ? [poses.wide, poses.pov] : [poses.pov]).map((p) => ({ ...p }));
+
+    if (observer) {
+      const R = earthRadius;
+      const n = satPos.clone().normalize(); // local vertical
+      const east = new THREE.Vector3().crossVectors(UP, n);
+      if (east.lengthSq() < 1e-6) east.set(1, 0, 0);
+      east.normalize();
+      const north = new THREE.Vector3().crossVectors(n, east).normalize();
+      const ground = n.clone().multiplyScalar(R);
+      const overview = {
+        position: n.clone().multiplyScalar(R * 3.4).addScaledVector(east, R * 0.9).addScaledVector(north, -R * 0.6),
+        target: ground.clone(),
+        fov: 38,
+        up: north.clone(),
+        track: true,
+      };
+      // stop ~7,000 km up: frames the region while the 2k Earth textures stay sharp
+      const descend = {
+        position: n.clone().multiplyScalar(R * 2.1).addScaledVector(north, -R * 0.25),
+        target: ground.clone(),
+        fov: 34,
+        up: north.clone(),
+        track: true,
+        arc: { center: new THREE.Vector3() }, // swoop around the globe while descending
+        duration: 3.2,
+        ease: 'power2.inOut',
+      };
+      const eye = n.clone().multiplyScalar(R * 1.003);
+      // keep the horizon level (local vertical up) unless the target is near the zenith
+      const vUp = Math.abs(dir.dot(n)) > 0.985 ? north.clone() : n.clone();
+      const tilt = { position: eye.clone(), target: lookTarget.clone(), fov: 60, up: vUp.clone(), duration: 2.8, ease: 'power2.inOut', hideEarthIfBelow: true, hideAnnotations: true };
+      const stages = tail.map((p, i) => ({
+        ...p,
+        position: eye.clone(),
+        up: vUp.clone(),
+        duration: i === tail.length - 1 ? 2.8 : 2.2,
+        ease: i === tail.length - 1 ? 'power3.inOut' : 'power2.inOut',
+      }));
+      return { ...poses, overview, explore, shots: [descend, tilt, ...stages], pov: stages[stages.length - 1], up: north };
+    }
+
+    // spacecraft: orbit the model, then swing over its shoulder toward the target
+    const r = preset.modelSize * 2.8;
+    const endDir = poses.chase.position.clone().sub(satPos).normalize();
+    const axis = poses.up.clone().projectOnPlane(endDir).normalize();
+    const startDir = endDir.clone().applyAxisAngle(axis.lengthSq() > 0 ? axis : UP, -1.9).normalize();
+    const overview = { position: satPos.clone().addScaledVector(startDir, r * 1.45), target: satPos.clone(), fov: 34, up: poses.up.clone(), track: true };
+    const orbit = {
+      position: satPos.clone().addScaledVector(endDir, r),
+      target: satPos.clone(),
+      fov: 34,
+      up: poses.up.clone(),
+      track: true,
+      arc: { center: satPos.clone() },
+      duration: 3.8,
+      ease: 'sine.inOut',
+    };
+    const chase = { ...poses.chase, duration: 2.4, ease: 'power2.inOut' };
+    tail[0].fadeModel = true;
+    tail.forEach((p, i) => (p.duration = i === tail.length - 1 ? 2.6 : 2.4));
+    return { ...poses, overview, explore, shots: [orbit, chase, ...tail], pov: tail[tail.length - 1] };
   }
 
   /** Mission-defined zoom: [wide FOV, final FOV] in degrees, celestial north up. */
@@ -316,6 +395,7 @@ export async function createScene(container) {
       earthRadius: earth.radius,
       fovDeg: obs.extras.fovDeg,
       skyRadius: preset.skyRadius,
+      fromSurface: !!model.none,
     });
     dynamic.add(visual.group);
     sky.setTarget(visual.kind === 'line' ? pointing.dir : null, obs.extras.target);
@@ -332,12 +412,12 @@ export async function createScene(container) {
     if (obs.extras.surfaceMarker) markers.push(obs.extras.surfaceMarker);
     for (const m of markers) {
       const p = earth.localPoint(m.lat, m.lon, 1.004);
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(earth.radius * 0.035, earth.radius * 0.05, 40),
-        new THREE.MeshBasicMaterial({ color: 0xf0a23b, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false }),
+      // constant on-screen size, like a map pin, at any camera distance
+      const ring = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: ringTexture, sizeAttenuation: false, transparent: true, depthWrite: false }),
       );
+      ring.scale.setScalar(0.045);
       ring.position.copy(p);
-      ring.lookAt(p.clone().multiplyScalar(2));
       ring.userData.marker = true;
       ring.renderOrder = 7;
       ring.add(label(m.label, 'label-centroid'));
@@ -356,6 +436,7 @@ export async function createScene(container) {
     if (poses.chase.position.length() < minR) {
       poses.chase.position.add(satPos.clone().normalize().multiplyScalar(minR - poses.chase.position.length() + preset.modelSize));
     }
+    poses = buildShots(poses, { satPos, dir: pointing.dir, lookTarget: visual.lookTarget, preset, earthRadius: earth.radius, observer: !!model.none });
     camera.up.copy(poses.up);
     controls.target.copy(poses.overview.target);
 
@@ -410,30 +491,37 @@ export async function createScene(container) {
     current.sat.setOpacity(name === 'pov' ? 0 : 1);
     setLabels(name !== 'pov' || keepLabels());
     setAnnotations(name !== 'pov');
+    setEarthVisible(!(name === 'pov' && current.obs.extras.belowHorizon));
     controls.enabled = name !== 'pov';
     atPov = name === 'pov';
   }
 
-  /** Overview -> chase -> POV. Resolves when the camera arrives. */
+  /** Play the shot list from the establishing shot. Resolves when the camera arrives. */
   async function flyIn({ reducedMotion = false } = {}) {
     if (!current) return;
     stopAnim();
     controls.enabled = false;
     atPov = false;
+    setEarthVisible(true);
     setLabels(true);
     setAnnotations(true);
-    const { overview, chase, wide, pov } = current.poses;
-    const start = { ...currentPose(camera, controls.target), up: camera.up.clone() };
-    const startFar = start.position.distanceTo(overview.position) > overview.position.length() * 0.05;
-    const tail = wide ? [chase, wide, pov] : [chase, pov];
-    const tailDur = wide ? [2.6, 2.4] : [2.6];
-    const poses = startFar ? [start, overview, ...tail] : [overview, ...tail];
-    const durations = startFar ? [1.6, 2.8, ...tailDur] : [2.8, ...tailDur];
-    const fadeSeg = poses.indexOf(chase); // the model fades while leaving the chase pose
+    const { overview, shots } = current.poses;
+    const start = currentPose(camera, controls.target);
+    const shotScale = overview.position.distanceTo(overview.target) || 1;
+    const startFar = start.position.distanceTo(overview.position) > shotScale * 0.2;
+    const poses = startFar
+      ? [start, { ...overview, duration: 1.4, ease: 'power2.inOut' }, ...shots]
+      : [overview, ...shots];
+    const fadeSeg = poses.findIndex((p) => p.fadeModel) - 1; // segment that ends on that shot
+    // target below the observer's horizon: from the tilt-up on, show it as if Earth were transparent
+    const hideEarthSeg = current.obs.extras.belowHorizon ? poses.findIndex((p) => p.hideEarthIfBelow) - 1 : -1;
     const sat = current.sat;
-    anim = animatePoses(camera, poses, durations, {
+    anim = animatePoses(camera, poses, [], {
       reducedMotion,
       onProgress(seg, t) {
+        if (hideEarthSeg >= 0 && seg >= hideEarthSeg && t > 0.5) setEarthVisible(false);
+        // sight lines and markers belong to the wide shots, not the instrument views
+        if (poses[seg + 1] && poses[seg + 1].hideAnnotations && t > 0.6) setAnnotations(false);
         if (seg === fadeSeg) {
           sat.setOpacity(1 - THREE.MathUtils.smoothstep(t, 0.45, 0.85));
           if (t > 0.6 && labelsOn) {
@@ -446,6 +534,7 @@ export async function createScene(container) {
     await anim.promise;
     anim = null;
     atPov = true;
+    setAnnotations(false);
   }
 
   // Render loop

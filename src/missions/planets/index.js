@@ -260,8 +260,13 @@ export default {
         telescope: { minFovDeg: fovDeg / 4, maxFovDeg: 40 }, // scroll-wheel zoom range
         keepLabels: true,
         hideSunGlow: body.id === 'sun',
+        belowHorizon: s.hz.altitude <= 0, // the scene hides Earth so the target stays visible
         // (no star survey behind the Sun: it would add stars onto the disc)
-        skyLayers: body.id === 'sun' ? skyLayers : [surveyLayer(s.raDeg, s.dec, 3, 512), ...skyLayers],
+        // survey sized to the zoom so it stays sharp in the telescope views
+        skyLayers:
+          body.id === 'sun'
+            ? skyLayers
+            : [surveyLayer(s.raDeg, s.dec, Math.min(3, Math.max(0.2, (systemFovDeg || fovDeg) * 3)), 1024), ...skyLayers],
         skyBodies,
         skyMarkers,
         surfaceMarker: { lat: query.lat, lon: query.lon, label: query.place },
