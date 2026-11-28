@@ -1,3 +1,7 @@
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
 // Wiring: mission picker -> gallery -> scene -> photo reveal.
 import { MISSIONS, getMission } from './missions/index.js';
 import { renderMissionPicker } from './ui/missionPicker.js';
@@ -113,22 +117,15 @@ function updateHud(current) {
   els.hudTitle.textContent = `${obs.extras.satelliteName} → ${obs.extras.target}`;
   els.hudSub.textContent = obs.timestamp.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
   els.hudNotes.replaceChildren();
-  const scale = document.createElement('div');
-  scale.className = 'note';
-  scale.textContent = `Not to scale: the spacecraft is drawn ~${Math.round(current.modelSizeKm).toLocaleString('en-US')} km across so you can see it. Distances, Sun, Moon and stars are real.`;
-  els.hudNotes.append(scale);
-  if (current.sat.isPlaceholder) {
+  const note = (text, warn = false) => {
     const n = document.createElement('div');
-    n.className = 'note warn';
-    n.textContent = 'Placeholder model shown (3D model failed to load).';
-    els.hudNotes.append(n);
-  }
-  for (const text of obs.approxNotes) {
-    const n = document.createElement('div');
-    n.className = 'note warn';
+    n.className = warn ? 'note warn' : 'note';
     n.textContent = text;
     els.hudNotes.append(n);
-  }
+  };
+  note(`Spacecraft enlarged to ${Math.round(current.modelSizeKm).toLocaleString('en-US')} km. Everything else to scale.`);
+  if (current.sat.isPlaceholder) note('Model failed to load; showing a placeholder.', true);
+  if (obs.approximate) note('Approximate: see details.', true); // full explanation is in the card
 }
 
 function setMode(mode) {
@@ -199,7 +196,7 @@ async function loadPhotos({ autoSelect } = {}) {
   syncUrl();
   if (mission.query.requireQuery && !query.q) {
     state.photos = [];
-    renderMessage(els.gallery, mission.query.emptyLabel || 'Search to see photos.');
+    renderMessage(els.gallery, mission.query.emptyLabel || 'Search to list images.');
     return;
   }
   let ticker = null;
@@ -227,7 +224,7 @@ async function loadPhotos({ autoSelect } = {}) {
     setupTimeline();
     if (autoSelect && photos.some((p) => p.id === autoSelect)) selectPhoto(autoSelect);
   } catch (err) {
-    renderMessage(els.gallery, `Could not load photos: ${err.message}`, () => loadPhotos({ autoSelect }));
+    renderMessage(els.gallery, `Could not load the list: ${err.message}`, () => loadPhotos({ autoSelect }));
   }
 }
 
@@ -251,12 +248,12 @@ async function selectPhoto(photoId, { fly = true } = {}) {
   syncUrl();
   showError(null);
   els.empty.hidden = true;
-  setLoading(fly ? 'Loading observation…' : null);
+  setLoading(fly ? 'Loading' : null);
   try {
     const onProgress = (text) => token === state.token && fly && setLoading(text);
     const [obs] = await Promise.all([mission.getObservation(photoId, { onProgress }), scenePromise]);
     if (token !== state.token) return;
-    if (fly) setLoading('Placing spacecraft…');
+    if (fly) setLoading('Building scene');
     const current = await scene.show(obs, mission);
     if (token !== state.token) return;
     setLoading(null);

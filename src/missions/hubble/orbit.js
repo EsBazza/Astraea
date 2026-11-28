@@ -66,7 +66,7 @@ export async function hubbleAt({ time, ra, dec, preTle }) {
       }
     }
     approxNotes.push(
-      `Orbit position is approximate: built from current orbital elements (epoch ${epoch.toISOString().slice(0, 10)}), ${Math.round(ageDays).toLocaleString('en-US')} days from the observation. Altitude and inclination are right; Hubble's place along its orbit is illustrative, chosen where the target is in view.`,
+      `Approximate orbit: the nearest orbital elements are ${Math.round(ageDays).toLocaleString('en-US')} days away. Altitude and inclination are right; the position along the orbit is illustrative.`,
     );
   }
   if (!pv || !pv.position || !Number.isFinite(pv.position.x)) {

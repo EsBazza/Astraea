@@ -3,36 +3,37 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#05070d" />
-    <meta name="description" content="Pick a NASA photo and watch a 3D replay of how it was taken: the spacecraft at its real position, what it was pointing at, then the real image." />
+    <meta name="theme-color" content="#06080b" />
+    <meta name="description" content="Replays of how real space photos were taken: DSCOVR's views of Earth and Hubble's images, from the spacecraft's actual position and pointing." />
     <title>Mission Replay</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
     <div class="app">
-      <aside class="panel" aria-label="Photo picker">
+      <aside class="panel" aria-label="Catalogue">
         <header class="brand">
           <h1>Mission Replay</h1>
-          <p>Pick a NASA photo and watch how it was taken.</p>
         </header>
-        <div id="mission-picker" class="missions" role="tablist" aria-label="Mission"></div>
+        <nav id="mission-picker" class="missions" role="tablist" aria-label="Source"></nav>
+        <p id="mission-blurb" class="blurb"></p>
         <div id="gallery-controls" class="gallery-controls"></div>
         <div id="notable" class="notable" hidden></div>
         <div id="gallery" class="gallery" aria-live="polite"></div>
         <details class="credits">
-          <summary>Data &amp; credits</summary>
+          <summary>Sources</summary>
           <ul>
-            <li>Earth photos: NASA EPIC team, DSCOVR (epic.gsfc.nasa.gov)</li>
-            <li>Hubble pictures: ESA/Hubble &amp; NASA (esahubble.org, CC BY 4.0; full credit shown with each picture)</li>
-            <li>Sky survey cutouts: DSS2 colour via CDS hips2fits (Aladin, Strasbourg)</li>
-            <li>Hubble observation records: MAST, Space Telescope Science Institute</li>
-            <li>Hubble orbit: CelesTrak (NORAD 20580), propagated with satellite.js; historical orbital data courtesy of Space-Track.org / USSPACECOM (local builds only)</li>
+            <li>Earth images: NASA EPIC team, DSCOVR</li>
+            <li>Hubble pictures: ESA/Hubble &amp; NASA, CC BY 4.0, credited per image</li>
+            <li>Hubble archive images: Hubble Legacy Archive, STScI</li>
+            <li>Observation records: MAST, STScI</li>
+            <li>Sky survey: DSS2 colour via CDS hips2fits</li>
+            <li>Hubble orbit: CelesTrak; historical elements from Space-Track.org (local only)</li>
             <li>Spacecraft models: NASA 3D Resources</li>
-            <li>Earth texture: NASA Blue Marble, via the three.js examples (MIT)</li>
-            <li>Stars &amp; constellation lines: d3-celestial by Olaf Frohn (BSD-3-Clause), from the Hipparcos catalog. <a href="/data/LICENSE-d3-celestial.txt" target="_blank" rel="noopener">License</a></li>
+            <li>Earth textures: NASA Blue Marble and city lights, via the three.js examples (MIT)</li>
+            <li>Stars: d3-celestial by Olaf Frohn, BSD-3-Clause (<a href="/data/LICENSE-d3-celestial.txt" target="_blank" rel="noopener">licence</a>)</li>
           </ul>
-          <p class="fine">Not an official NASA product. Distances are true; spacecraft are drawn enlarged.</p>
+          <p class="fine">Not affiliated with NASA or ESA.</p>
         </details>
       </aside>
 
@@ -45,17 +46,20 @@
           <div class="hud-notes" id="hud-notes"></div>
         </div>
 
-        <div class="toolbar" id="toolbar" hidden>
-          <button type="button" id="btn-replay" class="btn">Replay</button>
-          <button type="button" id="btn-skip" class="btn">Skip to photo</button>
-          <button type="button" id="btn-explore" class="btn">Explore 3D</button>
-          <label class="toggle" id="toggle-photo" hidden><input type="checkbox" id="chk-photo" checked /> Photo on globe</label>
-          <label class="toggle"><input type="checkbox" id="chk-constellations" checked /> Constellations</label>
+        <div class="toolbar" id="toolbar" role="toolbar" aria-label="Replay controls" hidden>
+          <div class="seg">
+            <button type="button" id="btn-replay" class="btn">Replay</button>
+            <button type="button" id="btn-skip" class="btn">Skip</button>
+            <button type="button" id="btn-explore" class="btn">Free look</button>
+          </div>
+          <div class="seg layers">
+            <label class="toggle" id="toggle-photo" hidden><input type="checkbox" id="chk-photo" checked /><span>Photo on globe</span></label>
+            <label class="toggle"><input type="checkbox" id="chk-constellations" checked /><span>Constellations</span></label>
+          </div>
         </div>
 
         <div id="timeline" class="timeline" hidden>
-          <label for="timeline-range" id="timeline-label">Through the day</label>
-          <input type="range" id="timeline-range" min="0" max="0" step="1" value="0" />
+          <input type="range" id="timeline-range" min="0" max="0" step="1" value="0" aria-label="Photo time" />
           <output id="timeline-out" for="timeline-range"></output>
         </div>
 
@@ -63,15 +67,12 @@
         <div id="debug" class="debug" hidden></div>
 
         <div id="empty" class="empty">
-          <div class="empty-inner">
-            <h2>Choose a photo</h2>
-            <p>Each replay places the spacecraft where it really was, aims it the way it really pointed, and ends on the real picture.</p>
-          </div>
+          <p>Select an image to replay how it was taken.</p>
         </div>
 
         <div id="loading" class="loading" hidden>
-          <div class="spinner" aria-hidden="true"></div>
-          <span id="loading-text">Loading…</span>
+          <div class="progress" aria-hidden="true"></div>
+          <span id="loading-text">Loading</span>
         </div>
 
         <div id="error" class="error-banner" role="alert" hidden></div>

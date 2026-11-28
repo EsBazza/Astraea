@@ -1,4 +1,5 @@
 /** Thumbnail gallery + date controls. */
+import { keyBorderWhite } from '../data/noData.js';
 
 export function renderSkeleton(el, n = 12) {
   el.replaceChildren(
@@ -18,11 +19,19 @@ export function renderMessage(el, text, retry) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn';
-    b.textContent = 'Try again';
+    b.textContent = 'Retry';
     b.addEventListener('click', retry);
     d.append(document.createElement('br'), b);
   }
   el.replaceChildren(d);
+}
+
+function keyWhiteToBlack(img) {
+  try {
+    img.src = keyBorderWhite(img, { alpha: false }).toDataURL('image/jpeg', 0.9);
+  } catch {
+    /* canvas unavailable: keep the original */
+  }
 }
 
 /**
@@ -32,7 +41,7 @@ export function renderMessage(el, text, retry) {
  */
 export function renderGallery(el, photos, { selectedId, onSelect, onHover }) {
   if (!photos.length) {
-    renderMessage(el, 'No photos for this selection.');
+    renderMessage(el, 'Nothing here.');
     return;
   }
   el.replaceChildren(
@@ -47,7 +56,7 @@ export function renderGallery(el, photos, { selectedId, onSelect, onHover }) {
       const fallback = () => {
         const f = document.createElement('div');
         f.className = 'thumb-fallback';
-        f.textContent = 'No preview';
+        f.textContent = 'no preview';
         return f;
       };
       let img;
@@ -56,6 +65,11 @@ export function renderGallery(el, photos, { selectedId, onSelect, onHover }) {
         img.loading = 'lazy';
         img.decoding = 'async';
         img.alt = '';
+        if (p.thumbKeyWhite) {
+          // archive previews paint "no data" white; repaint it black to match the sky
+          img.crossOrigin = 'anonymous';
+          img.addEventListener('load', () => keyWhiteToBlack(img), { once: true });
+        }
         img.src = p.thumbUrl;
         img.addEventListener('error', () => img.replaceWith(fallback()));
       } else {
@@ -99,7 +113,7 @@ export function markSelected(el, id) {
  */
 export function renderSearchControls(el, cfg, value, onSubmit) {
   const form = document.createElement('form');
-  form.className = 'date-row';
+  form.className = 'field-row';
   form.setAttribute('role', 'search');
   const input = document.createElement('input');
   input.type = 'search';
@@ -146,7 +160,7 @@ export function renderNotable(el, items, onPick) {
   el.hidden = false;
   const head = document.createElement('div');
   head.className = 'notable-head';
-  head.textContent = `Moon crossings (${items.length})`;
+  head.textContent = 'Moon transits';
   const row = document.createElement('div');
   row.className = 'notable-row';
   for (const it of items) {
@@ -171,7 +185,7 @@ export function renderNotable(el, items, onPick) {
 export function renderDateControls(el, dates, value, onChange) {
   const sorted = [...dates].sort();
   const row = document.createElement('div');
-  row.className = 'date-row';
+  row.className = 'field-row';
 
   const prev = document.createElement('button');
   prev.type = 'button';
@@ -201,7 +215,7 @@ export function renderDateControls(el, dates, value, onChange) {
     const i = idx();
     prev.disabled = i <= 0;
     next.disabled = i < 0 || i >= sorted.length - 1;
-    hint.textContent = `${sorted.length.toLocaleString('en-US')} days of photos, ${sorted[0]} to ${sorted[sorted.length - 1]}`;
+    hint.textContent = `${sorted.length.toLocaleString('en-US')} days · ${sorted[0]} – ${sorted[sorted.length - 1]}`;
   };
   const go = (d) => {
     input.value = d;

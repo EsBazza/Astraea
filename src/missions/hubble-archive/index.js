@@ -52,13 +52,13 @@ function layersFor(row) {
 /** @type {import('../types.js').Mission} */
 export default {
   id: 'hubble-archive',
-  label: 'Hubble archive',
-  subtitle: 'Any observation, replayed exactly',
+  label: 'Archive',
+  subtitle: 'Hubble Legacy Archive images of any target, each at its exact time and pointing.',
   query: {
     type: 'search',
-    placeholder: 'Target, e.g. M57 or Crab Nebula',
+    placeholder: 'Target, e.g. M57',
     emptyLabel: 'Name a target to list Hubble’s images of it.',
-    loadingText: 'Searching the Hubble Legacy Archive…',
+    loadingText: 'Querying the Hubble Legacy Archive',
     requireQuery: true,
   },
   model: hubble.model,
@@ -84,6 +84,7 @@ export default {
         subtitle: row.start.slice(0, 10),
         timestamp: new Date(row.start),
         thumbUrl: fitscut(row, THUMB_PX).url,
+        thumbKeyWhite: true,
         imageUrl: fitscut(row, SKY_IMAGE_PX).url,
       };
     });
@@ -94,7 +95,7 @@ export default {
     if (!row) throw new Error('Pick an image from the list first');
     const timestamp = new Date(row.start);
     const [ra, dec] = row.crval;
-    onProgress && onProgress('Computing Hubble’s orbit at the exposure time…');
+    onProgress && onProgress('Computing orbit');
     const orbit = await hubbleAt({ time: timestamp, ra, dec });
     const layers = layersFor(row);
     const image = layers.find((l) => l.kind === 'image');
@@ -117,7 +118,7 @@ export default {
         // mirrored images can't be placed on the sky: show them flat instead
         revealMode: image ? 'sky' : 'photo',
         imageUrl: fitscut(row, SKY_IMAGE_PX).url,
-        imageCaption: row.level === 4 ? 'Colour image combined from two filters.' : `Single filter (${row.filter}).`,
+        imageCaption: row.level === 4 ? 'Colour image combined from two filters.' : null,
         credit: 'Hubble Legacy Archive, STScI/NASA. Sky survey: DSS2 via CDS.',
         sourceUrl: `https://hla.stsci.edu/hlaview.html#Inventory|filterText%3D${encodeURIComponent(row.dataset)}`,
         metadata: [

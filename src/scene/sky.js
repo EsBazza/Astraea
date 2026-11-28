@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { j2000ToThree, radecToDir, skyPatchBasis } from '../math/frames.js';
+import { keyBorderWhite } from '../data/noData.js';
 
 const ARCSEC = Math.PI / 648000;
 
@@ -60,17 +61,14 @@ void main() {
 }`;
 const patchFS = `#include <common>
 #include <logdepthbuf_pars_fragment>
-uniform sampler2D map; uniform float opacity; uniform float feather; uniform float keyWhite;
+uniform sampler2D map; uniform float opacity; uniform float feather;
 varying vec2 vUv;
 void main() {
   #include <logdepthbuf_fragment>
   vec4 c = texture2D(map, vUv);
-  // archive previews paint "no data" pure white
-  // (JPEG softens the edge, so accept near-white with little colour)
-  if (keyWhite > 0.0 && min(c.r, min(c.g, c.b)) > 0.86 && max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)) < 0.08) discard;
   float e = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
   float a = feather > 0.0 ? smoothstep(0.0, feather, e) : 1.0;
-  gl_FragColor = vec4(c.rgb, a * opacity);
+  gl_FragColor = vec4(c.rgb, c.a * a * opacity);
   #include <colorspace_fragment>
 }`;
 
@@ -277,7 +275,6 @@ export async function createSky(radius) {
               map: { value: null },
               opacity: { value: 0 },
               feather: { value: layer.feather ?? 0.02 },
-              keyWhite: { value: layer.keyWhite ? 1 : 0 },
             },
             vertexShader: patchVS,
             fragmentShader: patchFS,
@@ -292,7 +289,14 @@ export async function createSky(radius) {
           mesh.userData.layer = layer;
           layerGroup.add(mesh);
           try {
-            const tex = await texLoader.loadAsync(layer.url);
+            let tex;
+            if (layer.keyWhite) {
+              // archive images: border-connected white "no data" becomes transparent
+              const img = await new THREE.ImageLoader().setCrossOrigin('anonymous').loadAsync(layer.url);
+              tex = new THREE.CanvasTexture(keyBorderWhite(img, { alpha: true }));
+            } else {
+              tex = await texLoader.loadAsync(layer.url);
+            }
             if (token !== layerToken) {
               tex.dispose();
               return;

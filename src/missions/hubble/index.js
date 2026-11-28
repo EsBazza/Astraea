@@ -57,10 +57,10 @@ async function buildObservation(photoId, t, obs, preTle, extraNotes = []) {
   let timestamp;
   if (obs) {
     timestamp = mjdToDate(obs.t_min);
-    if (obs.inWindow === false) approxNotes.push('Observation time is the earliest HST image of this field, which may predate this picture.');
+    if (obs.inWindow === false) approxNotes.push('Time: earliest Hubble image of this field; it may predate the picture.');
   } else {
     timestamp = new Date(Date.UTC((t.years && t.years[0]) || t.releaseYear || 2010, 6, 1));
-    approxNotes.push('Observation time unavailable from MAST; using the middle of the year.');
+    approxNotes.push('No MAST record found; time set to mid-year.');
   }
   const orbit = await hubbleAt({ time: timestamp, ra: t.ra, dec: t.dec, preTle });
   approxNotes.push(...orbit.approxNotes);
@@ -88,7 +88,6 @@ async function buildObservation(photoId, t, obs, preTle, extraNotes = []) {
       credit: `${t.credit} (ESA/Hubble, CC BY 4.0). Sky survey: DSS2 via CDS.`,
       sourceUrl: urls.page,
       metadata: [
-        ['Target', t.title + (t.note ? ` (${t.note})` : '')],
         ['Sky position', `RA ${fmtRa(t.ra)}, Dec ${fmtDec(t.dec)}`],
         ['Field of view', `${fovW.toFixed(2)}′ × ${fovH.toFixed(2)}′`],
         ['Observed', fmtUtc(timestamp) + (obs ? '' : ' (approx.)')],
@@ -106,8 +105,8 @@ async function buildObservation(photoId, t, obs, preTle, extraNotes = []) {
 export default {
   id: 'hubble',
   label: 'Hubble',
-  subtitle: 'Deep space from low Earth orbit',
-  query: { type: 'search', placeholder: 'Search all ESA/Hubble pictures…', emptyLabel: 'Curated favourites' },
+  subtitle: 'ESA/Hubble pictures, each placed where it sits on the sky.',
+  query: { type: 'search', placeholder: 'Search ESA/Hubble pictures', emptyLabel: 'Curated' },
 
   model: {
     url: '/models/hubble.glb',
@@ -163,7 +162,7 @@ export default {
     // Any ESA/Hubble picture: registration + live MAST lookup (slow).
     const m = /^esa:([a-z0-9]+)$/.exec(photoId);
     if (!m) throw new Error(`Unknown Hubble picture ${photoId}`);
-    onProgress && onProgress('Reading the picture’s sky position…');
+    onProgress && onProgress('Reading sky position');
     const reg = await getJson(`/api/esa?op=registration&id=${m[1]}`);
     const hit = searchCache.get(photoId);
     const t = {
@@ -173,15 +172,15 @@ export default {
       // a picture combines exposures taken up to a few years before release
       years: reg.releaseYear ? [reg.releaseYear - 4, reg.releaseYear] : null,
     };
-    onProgress && onProgress('Searching Hubble’s archive (MAST can take ~30–60 s)…');
+    onProgress && onProgress('Querying MAST (can take a minute)');
     let obs = null;
     try {
       obs = await queryMast(t);
     } catch (err) {
       console.warn('MAST lookup failed', err);
     }
-    onProgress && onProgress('Computing Hubble’s orbit…');
-    const notes = obs && obs.inWindow ? ['Observation time: earliest HST science image of this field in the years before the picture’s release.'] : [];
+    onProgress && onProgress('Computing orbit');
+    const notes = obs && obs.inWindow ? ['Time: earliest Hubble image of this field in the 4 years before release.'] : [];
     return buildObservation(photoId, t, obs, null, notes);
   },
 };

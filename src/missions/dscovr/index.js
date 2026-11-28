@@ -23,7 +23,7 @@ function fmtUtc(date) {
 export default {
   id: 'dscovr',
   label: 'DSCOVR',
-  subtitle: 'Earth from L1 · 1.5 million km',
+  subtitle: 'Earth from 1.5 million km away, photographed by EPIC every day since 2015.',
   query: { type: 'date' },
 
   model: {
@@ -59,7 +59,7 @@ export default {
       .sort((a, b) => b.date.localeCompare(a.date))
       .map((h) => ({
         label: h.date.slice(0, 10),
-        detail: `Moon crossing Earth · ${Math.round(h.depth * 100)}% over the disc`,
+        detail: `Moon transit, ${Math.round(h.depth * 100)}% of the Moon over Earth`,
         query: { date: h.date.slice(0, 10) },
         photoId: h.image,
       }));
@@ -130,7 +130,6 @@ export default {
         // Projected back onto the globe from DSCOVR's position. EPIC L1B images
         // are re-centered on Earth and north-up (docs/FINDINGS.md).
         surfacePhoto: { url: archivePath(e.image, 'jpg') },
-        imageCaption: e.caption,
         metadata: [
           ['Captured', fmtUtc(timestamp)],
           ['Instrument', 'EPIC (Earth Polychromatic Imaging Camera)'],
