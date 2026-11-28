@@ -1,5 +1,6 @@
 /** Thumbnail gallery + date controls. */
 import { keyBorderWhite } from '../data/noData.js';
+import { fmtDeg } from '../math/basic.js';
 
 export function renderSkeleton(el, n = 12) {
   el.replaceChildren(
@@ -202,7 +203,7 @@ export function renderObserverControls(el, places, query, onChange) {
   const hint = document.createElement('p');
   hint.className = 'hint';
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time';
-  hint.textContent = `${query.lat.toFixed(2)}°, ${query.lon.toFixed(2)}° · ${tz}`;
+  hint.textContent = `${fmtDeg(query.lat)}°, ${fmtDeg(query.lon)}° · ${tz}`;
 
   const emit = (patch) => onChange({ ...query, ...patch });
   time.addEventListener('change', () => {

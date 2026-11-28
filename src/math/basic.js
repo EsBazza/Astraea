@@ -82,3 +82,9 @@ export function epicFilenameTime(image) {
   if (!m) return null;
   return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
 }
+
+/** Fixed-decimal degrees for display, never "-0.00". */
+export function fmtDeg(v, digits = 2) {
+  const s = v.toFixed(digits);
+  return Number(s) === 0 ? (0).toFixed(digits) : s;
+}

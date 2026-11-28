@@ -21,11 +21,14 @@ function loadCurrentTle() {
   return currentTle;
 }
 
+let noLocalHistory = false; // the server has no orbit history file (e.g. the public site)
 async function historicalTle(time) {
+  if (noLocalHistory) return null;
   try {
     return await getJson(`/api/hst-tle?t=${encodeURIComponent(time.toISOString())}`);
-  } catch {
-    return null; // no local history (e.g. deployed build) or nothing near that time
+  } catch (err) {
+    if (/No local orbit history/.test(err.message)) noLocalHistory = true; // stop asking
+    return null; // or nothing near that time
   }
 }
 
@@ -66,7 +69,7 @@ export async function hubbleAt({ time, ra, dec, preTle }) {
       }
     }
     approxNotes.push(
-      `Approximate orbit: the nearest orbital elements are ${Math.round(ageDays).toLocaleString('en-US')} days away. Altitude and inclination are right; the position along the orbit is illustrative.`,
+      `Approximate orbit: the nearest orbital elements are ${Math.round(ageDays).toLocaleString('en-US')} days away, so this shows Hubble's orbit as of that element set, not at the time of the image. The inclination is right, but the altitude and the position along the orbit are illustrative.`,
     );
   }
   if (!pv || !pv.position || !Number.isFinite(pv.position.x)) {
@@ -85,18 +88,18 @@ export function fmtUtc(date) {
   return date.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
 }
 
+// Round once to whole units, then split, so 59.6 s carries into the next minute
+// instead of printing "60s".
 export function fmtRa(ra) {
-  const h = ra / 15;
-  const hh = Math.floor(h);
-  const mm = Math.floor((h - hh) * 60);
-  const ss = ((h - hh) * 60 - mm) * 60;
-  return `${hh}h ${String(mm).padStart(2, '0')}m ${ss.toFixed(0).padStart(2, '0')}s`;
+  const total = Math.round((((ra % 360) + 360) % 360) * 240) % 86400; // seconds of time
+  const hh = Math.floor(total / 3600);
+  const mm = Math.floor((total % 3600) / 60);
+  const ss = total % 60;
+  return `${hh}h ${String(mm).padStart(2, '0')}m ${String(ss).padStart(2, '0')}s`;
 }
 
 export function fmtDec(dec) {
-  const s = dec < 0 ? '−' : '+';
-  const a = Math.abs(dec);
-  const d = Math.floor(a);
-  const m = Math.round((a - d) * 60);
-  return `${s}${d}° ${String(m).padStart(2, '0')}′`;
+  const total = Math.round(Math.abs(dec) * 60); // arcminutes
+  const s = dec < 0 && total > 0 ? '−' : '+';
+  return `${s}${Math.floor(total / 60)}° ${String(total % 60).padStart(2, '0')}′`;
 }

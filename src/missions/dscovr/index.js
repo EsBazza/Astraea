@@ -126,7 +126,8 @@ export default {
         satelliteName: 'DSCOVR',
         fovDeg: 0.62, // EPIC field of view
         imageUrl: archivePath(e.image, 'jpg'),
-        imageFullUrl: archivePath(e.image, 'png'),
+        // a plain link to NASA: full PNGs (~3 MB) would crowd the 4.5 MB function response limit
+        imageFullUrl: archivePath(e.image, 'png').replace('/api/epic-image?path=', 'https://epic.gsfc.nasa.gov/archive/natural/'),
         // Projected back onto the globe from DSCOVR's position. EPIC L1B images
         // are re-centered on Earth and north-up (docs/FINDINGS.md).
         surfacePhoto: { url: archivePath(e.image, 'jpg') },

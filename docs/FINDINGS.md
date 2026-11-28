@@ -184,4 +184,4 @@ Read from space-track.org/documentation (2026-11-28). The full user agreement an
 
 ## 6. Still open
 - DSCOVR model roll about the boresight (cosmetic).
-- Historical Hubble TLEs (space-track.org) for exact old orbit positions.
+- Public use of the Space-Track orbits: waiting on USSPACECOM (SPOC.SPACE.DataSharing@spaceforce.mil). Until then the public site uses approximate orbits.

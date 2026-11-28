@@ -2,3 +2,6 @@
 data/
 src/missions/hubble/*.local.json
 .env
+
+# local builds can contain local-only data; Vercel builds from source
+dist/

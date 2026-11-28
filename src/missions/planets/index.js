@@ -2,7 +2,7 @@
 // on Earth at a chosen time. Positions, phases, sizes, spin axes and Jupiter's
 // moons come from astronomy-engine; the Sun ends on the real SDO image nearest
 // that time (Helioviewer). Planet surfaces are texture maps, not photographs.
-import { latLonToJ2000, radecToDir, DEG } from '../../math/basic.js';
+import { latLonToJ2000, radecToDir, DEG, fmtDeg } from '../../math/basic.js';
 import { globeThumb } from '../../data/globeThumb.js';
 import { surveyLayer } from '../../data/hips.js';
 
@@ -280,7 +280,7 @@ export default {
             ? 'NASA/SDO and the AIA science team, via Helioviewer.org. Positions: astronomy-engine.'
             : 'Texture: Solar System Scope (CC BY 4.0). Positions: astronomy-engine.',
         metadata: [
-          ['Observer', `${query.place} (${query.lat.toFixed(2)}°, ${query.lon.toFixed(2)}°)`],
+          ['Observer', `${query.place} (${fmtDeg(query.lat)}°, ${fmtDeg(query.lon)}°)`],
           ['Time', fmtUtc(time)],
           ['Altitude', `${s.hz.altitude.toFixed(1)}°, azimuth ${s.hz.azimuth.toFixed(0)}°`],
           ['Distance', distText],

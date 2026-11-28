@@ -19,7 +19,8 @@ export const PRESETS = {
   //   (needed at L1, where Earth is a dot once both are in frame).
   // overview 'span': frame Earth and spacecraft together (LEO).
   L1: { kmPerUnit: 1000, modelSize: 40, skyRadius: 4e5, near: 0.05, far: 1e6, overview: 'earth', overviewCenter: 0.5 },
-  LEO: { kmPerUnit: 100, modelSize: 3, skyRadius: 4e4, near: 0.002, far: 1e5, overview: 'span', overviewCenter: 0.72 },
+  // earthIntro: open on the whole Earth, then descend to the spacecraft.
+  LEO: { kmPerUnit: 100, modelSize: 3, skyRadius: 4e4, near: 0.002, far: 1e5, overview: 'span', overviewCenter: 0.72, earthIntro: true },
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -215,7 +216,7 @@ export async function createScene(container) {
    *              tilt up from the ground to the sky → naked-eye view → telescope.
    * `explore` keeps the wide context view for Free look.
    */
-  function buildShots(poses, { satPos, dir, lookTarget, preset, earthRadius, observer }) {
+  function buildShots(poses, { satPos, dir, lookTarget, preset, earthRadius, observer, sunDir }) {
     const explore = poses.overview;
     const tail = (poses.wide ? [poses.wide, poses.pov] : [poses.pov]).map((p) => ({ ...p }));
 
@@ -265,6 +266,9 @@ export async function createScene(container) {
     const axis = poses.up.clone().projectOnPlane(endDir).normalize();
     const startDir = endDir.clone().applyAxisAngle(axis.lengthSq() > 0 ? axis : UP, -1.9).normalize();
     const overview = { position: satPos.clone().addScaledVector(startDir, r * 1.45), target: satPos.clone(), fov: 34, up: poses.up.clone(), track: true };
+    // never start the orbit inside the Earth
+    const minR = earthRadius * 1.02;
+    if (overview.position.length() < minR) overview.position.setLength(minR + preset.modelSize);
     const orbit = {
       position: satPos.clone().addScaledVector(endDir, r),
       target: satPos.clone(),
@@ -278,7 +282,38 @@ export async function createScene(container) {
     const chase = { ...poses.chase, duration: 2.4, ease: 'power2.inOut' };
     tail[0].fadeModel = true;
     tail.forEach((p, i) => (p.duration = i === tail.length - 1 ? 2.6 : 2.4));
-    return { ...poses, overview, explore, shots: [orbit, chase, ...tail], pov: tail[tail.length - 1] };
+    const craftShots = [orbit, chase, ...tail];
+    if (!preset.earthIntro) return { ...poses, overview, explore, shots: craftShots, pov: tail[tail.length - 1] };
+
+    // Earth intro: the whole globe (biased to its sunlit side), a slow drift
+    // toward the spacecraft's side, then descend along an arc to the model.
+    const R = earthRadius;
+    const sHat = satPos.clone().normalize();
+    const side = new THREE.Vector3().crossVectors(sHat, UP);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+    side.normalize();
+    const sun = sunDir ? sunDir.clone().normalize() : new THREE.Vector3();
+    const origin = new THREE.Vector3();
+    const earthWide = {
+      position: sHat.clone().multiplyScalar(0.5).addScaledVector(side, 0.9).addScaledVector(sun, 0.6).addScaledVector(UP, 0.25).normalize().multiplyScalar(R * 3.6),
+      target: origin.clone(),
+      fov: 38,
+      up: UP.clone(),
+      track: true,
+    };
+    const earthDrift = {
+      position: sHat.clone().multiplyScalar(0.85).addScaledVector(side, 0.45).addScaledVector(sun, 0.2).addScaledVector(UP, 0.15).normalize().multiplyScalar(R * 2.3),
+      target: satPos.clone().multiplyScalar(0.5),
+      fov: 36,
+      up: UP.clone(),
+      track: true,
+      arc: { center: origin },
+      duration: 3.6,
+      ease: 'sine.inOut',
+    };
+    // the arc keeps the camera above the surface the whole way down
+    const approach = { ...overview, up: poses.up.clone(), arc: { center: origin }, duration: 3.4, ease: 'power2.inOut' };
+    return { ...poses, overview: earthWide, explore, shots: [earthDrift, approach, ...craftShots], pov: tail[tail.length - 1] };
   }
 
   /** Mission-defined zoom: [wide FOV, final FOV] in degrees, celestial north up. */
@@ -436,7 +471,7 @@ export async function createScene(container) {
     if (poses.chase.position.length() < minR) {
       poses.chase.position.add(satPos.clone().normalize().multiplyScalar(minR - poses.chase.position.length() + preset.modelSize));
     }
-    poses = buildShots(poses, { satPos, dir: pointing.dir, lookTarget: visual.lookTarget, preset, earthRadius: earth.radius, observer: !!model.none });
+    poses = buildShots(poses, { satPos, dir: pointing.dir, lookTarget: visual.lookTarget, preset, earthRadius: earth.radius, observer: !!model.none, sunDir });
     camera.up.copy(poses.up);
     controls.target.copy(poses.overview.target);
 
@@ -481,6 +516,36 @@ export async function createScene(container) {
     },
     { passive: false },
   );
+
+  // Two-finger pinch does the same on touch screens (spread = zoom in).
+  const touches = new Map(); // pointerId -> { x, y }
+  let pinch = null; // { dist, fov } at the start of the gesture
+  const spread = () => {
+    const [a, b] = [...touches.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const el = renderer.domElement;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) pinch = { dist: spread(), fov: camera.fov };
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const t = current && current.obs.extras.telescope;
+    if (!pinch || touches.size !== 2 || !atPov || !t) return;
+    const d = spread();
+    if (d < 1) return;
+    camera.fov = THREE.MathUtils.clamp(pinch.fov * (pinch.dist / d), t.minFovDeg, t.maxFovDeg);
+    camera.updateProjectionMatrix();
+  });
+  const lift = (e) => {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinch = null;
+  };
+  el.addEventListener('pointerup', lift);
+  el.addEventListener('pointercancel', lift);
 
   function goTo(name) {
     if (!current) return;

@@ -140,6 +140,8 @@ function updateHud(current) {
 function setMode(mode) {
   state.mode = mode;
   document.getElementById('stage').classList.toggle('revealed', mode === 'revealed');
+  // nothing picked yet: on phones the stage shrinks so the gallery is on screen
+  document.body.classList.toggle('idle', mode === 'idle' && !state.photoId);
   els.toolbar.hidden = mode === 'idle';
   els.skip.disabled = mode === 'revealed';
   els.explore.disabled = mode === 'explore';
@@ -205,7 +207,7 @@ async function selectMission(id, { date, photo, q, observer } = {}) {
     }
     await loadPhotos({ autoSelect: photo });
   } catch (err) {
-    renderMessage(els.gallery, `Could not load ${state.mission.label} data: ${err.message}`, () => selectMission(id, { date, photo, q }));
+    renderMessage(els.gallery, `Could not load ${state.mission.label} data: ${err.message}`, () => selectMission(id, { date, photo, q, observer }));
   }
 }
 
@@ -263,6 +265,7 @@ async function selectPhoto(photoId, { fly = true } = {}) {
   const mission = state.mission;
   if (mission.prefetch) mission.prefetch(photoId); // head start on sky layers
   state.photoId = photoId;
+  document.body.classList.remove('idle'); // full-height stage on phones
   markSelected(els.gallery, photoId);
   syncUrl();
   showError(null);
