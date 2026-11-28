@@ -99,8 +99,12 @@ export function createPointingVisual({ satPos, dir, earthRadius, fovDeg, skyRadi
   // Distance along the ray to Earth's closest approach (for near-misses).
   const along = -satPos.dot(dir);
   const missDist = satPos.clone().addScaledVector(dir, along).length();
+  // Looking at Earth: the line of sight hits it or grazes the limb. A target
+  // that merely sits low over the horizon (common from low orbit) is a sky
+  // view; treating it as earthward aimed the camera at a point a few hundred
+  // km ahead, which the instrument camera then overshot and faced backwards.
   // (an observer on the ground always looks at the sky, never "at Earth")
-  const earthward = !fromSurface && along > 0 && missDist < earthRadius * 3;
+  const earthward = !fromSurface && along > 0 && (!!hitJ || missDist < earthRadius * 1.05);
 
   if (earthward) {
     // View cone out to Earth's far side.

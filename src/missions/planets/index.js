@@ -53,19 +53,12 @@ const ZONE_PLACE = {
 export { PLACES };
 
 /** Real SDO/AIA 171 Å image of the Sun nearest `time` (Helioviewer; CORS-enabled). */
+// Through our own /api/sun: Helioviewer sends no CORS headers, and a WebGL
+// texture needs them (the Sun silently failed to appear without this).
 function sunImageUrl(time, px, arcsecPerPx) {
-  const q = new URLSearchParams({
-    date: time.toISOString().replace(/\.\d+Z$/, 'Z'),
-    imageScale: String(arcsecPerPx),
-    layers: '[SDO,AIA,AIA,171,1,100]',
-    x0: '0',
-    y0: '0',
-    width: String(px),
-    height: String(px),
-    display: 'true',
-    watermark: 'false',
-  });
-  return `https://api.helioviewer.org/v2/takeScreenshot/?${q}`;
+  const minute = new Date(Math.round(time.getTime() / 60000) * 60000);
+  const q = new URLSearchParams({ date: minute.toISOString(), scale: String(arcsecPerPx), px: String(px) });
+  return `/api/sun?${q}`;
 }
 
 const fmtUtc = (d) => d.toISOString().replace('T', ' ').replace(/:\d\d\.\d+Z$/, ' UTC');
