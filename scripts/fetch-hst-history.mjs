@@ -5,7 +5,7 @@
 // "1 / lifetime" per object — "Once you download an object's history, you need
 // to store it on your own servers; do not download it again." This script
 // therefore makes exactly ONE request (login + query combined) and refuses to
-// run again once the file exists.
+// run again once the file exists. Login is cookie-based (login, query, logout).
 //
 //   1. put SPACETRACK_USER / SPACETRACK_PASS in .env
 //   2. node scripts/fetch-hst-history.mjs
@@ -56,13 +56,31 @@ console.log('Requesting Hubble element history from Space-Track (single request,
 const ctrl = new AbortController();
 const timer = setTimeout(() => ctrl.abort(), 10 * 60 * 1000);
 let text;
+let cookie = '';
 try {
-  const res = await fetch('https://www.space-track.org/ajaxauth/login', {
+  // 1) log in; the session lives in a cookie (the old login+query single
+  //    command is deprecated: "Single command deprecated. See API help for cookie use.")
+  const login = await fetch('https://www.space-track.org/ajaxauth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ identity: user, password: pass, query }),
+    body: new URLSearchParams({ identity: user, password: pass }),
     signal: ctrl.signal,
+    redirect: 'manual',
   });
+  const loginBody = await login.text();
+  cookie = (login.headers.getSetCookie ? login.headers.getSetCookie() : [login.headers.get('set-cookie') || ''])
+    .map((c) => c.split(';')[0])
+    .filter(Boolean)
+    .join('; ');
+  if (!login.ok || /failed/i.test(loginBody) || !cookie) {
+    console.error(`Login failed (HTTP ${login.status}): ${loginBody.slice(0, 120)}`);
+    console.error('Check SPACETRACK_USER / SPACETRACK_PASS in .env. No data query was made.');
+    process.exit(1);
+  }
+  console.log('Logged in. Running the single history query…');
+
+  // 2) the one gp_history query
+  const res = await fetch(query, { headers: { Cookie: cookie }, signal: ctrl.signal });
   text = await res.text();
   if (!res.ok) {
     console.error(`Space-Track answered HTTP ${res.status}: ${text.slice(0, 200)}`);
@@ -73,11 +91,8 @@ try {
   process.exit(1);
 } finally {
   clearTimeout(timer);
-}
-
-if (/"Login"\s*:\s*"Failed"/i.test(text) || /login/i.test(text.slice(0, 200)) && !text.startsWith('1 ')) {
-  console.error('Login failed: check SPACETRACK_USER / SPACETRACK_PASS in .env (nothing was saved).');
-  process.exit(1);
+  // 3) log out (best effort)
+  if (cookie) await fetch('https://www.space-track.org/ajaxauth/logout', { headers: { Cookie: cookie } }).catch(() => {});
 }
 
 const lines = text.split(/\r?\n/).map((l) => l.trimEnd()).filter(Boolean);
