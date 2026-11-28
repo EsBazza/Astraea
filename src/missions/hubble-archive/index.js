@@ -112,6 +112,7 @@ export default {
         sun: sunPositionKm(timestamp),
         target: row.field,
         instrument: row.detector,
+        orbitTrack: orbit.track, // the orbit scrubber in Free look
         satelliteName: 'Hubble Space Telescope',
         fovDeg: 0.05,
         skyLayers: layers,

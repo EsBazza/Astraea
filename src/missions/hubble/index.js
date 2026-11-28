@@ -80,6 +80,7 @@ async function buildObservation(photoId, t, obs, preTle, extraNotes = []) {
       sun: sunPositionKm(timestamp),
       target: t.title,
       instrument: obs ? obs.instrument_name : 'Unknown',
+      orbitTrack: orbit.track, // the orbit scrubber in Free look
       satelliteName: 'Hubble Space Telescope',
       fovDeg: 6, // used only when no sky layers are present
       revealMode: 'sky', // end in the 3D sky on the registered picture

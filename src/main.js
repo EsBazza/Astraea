@@ -16,6 +16,8 @@ import {
   renderNotable,
 } from './ui/gallery.js';
 import { createOverlay } from './ui/overlay.js';
+import { identify, renderPick, preloadSkyInfo, constellationNear } from './ui/skyInfo.js';
+import { radecToDir, angleDeg } from './math/basic.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -41,6 +43,13 @@ const els = {
   range: $('timeline-range'),
   rangeOut: $('timeline-out'),
   overlay: $('overlay'),
+  orbitbar: $('orbitbar'),
+  orbitRange: $('orbit-range'),
+  orbitOut: $('orbit-out'),
+  orbitVis: $('orbit-vis'),
+  orbitSummary: $('orbit-summary'),
+  pick: $('pick'),
+  quiz: $('quiz'),
   debug: $('debug'),
   empty: $('empty'),
   loading: $('loading'),
@@ -57,7 +66,7 @@ const state = {
   query: null,
   photos: [],
   photoId: null,
-  mode: 'idle', // idle | flying | pov | revealed | explore
+  mode: 'idle', // idle | flying | pov | revealed | explore | quiz
   token: 0,
 };
 
@@ -149,15 +158,240 @@ function setMode(mode) {
   document.getElementById('stage').classList.toggle('revealed', mode === 'revealed');
   // nothing picked yet: on phones the stage shrinks so the gallery is on screen
   document.body.classList.toggle('idle', mode === 'idle' && !state.photoId);
-  els.toolbar.hidden = mode === 'idle';
+  els.toolbar.hidden = mode === 'idle' || mode === 'quiz';
   els.skip.disabled = mode === 'revealed';
   els.explore.disabled = mode === 'explore';
   els.hud.style.opacity = mode === 'pov' || mode === 'revealed' ? '0' : '1';
+  // the orbit scrubber belongs to Free look on a Hubble observation
+  const cur = scene && scene.current;
+  if (mode === 'explore' && cur && cur.obs.extras.orbitTrack && !cur.obs.extras.noPointing) showOrbitBar();
+  else hideOrbitBar();
+  if (mode !== 'quiz') els.quiz.hidden = true;
+  if (mode === 'idle' || mode === 'flying' || mode === 'quiz') hidePick();
+}
+
+// ---------- A. orbit scrubber ----------
+function showOrbitBar() {
+  const vis = scene.orbitVisibility();
+  if (!vis) return hideOrbitBar();
+  // a strip under the slider: green where Hubble can see the target, red where Earth blocks it
+  const n = vis.length;
+  const stops = [];
+  let start = 0;
+  for (let i = 1; i <= n; i++) {
+    if (i === n || vis[i] !== vis[start]) {
+      const c = vis[start] ? '#8fd19e' : '#ef6b5b';
+      stops.push(`${c} ${((start / n) * 100).toFixed(2)}%`, `${c} ${((i / n) * 100).toFixed(2)}%`);
+      start = i;
+    }
+  }
+  els.orbitVis.style.background = `linear-gradient(to right, ${stops.join(', ')})`;
+  const seen = vis.filter(Boolean).length;
+  els.orbitSummary.textContent = `target in view ${seen} of ${n} min`;
+  els.orbitRange.value = '0';
+  updateOrbit(0);
+  els.orbitbar.hidden = false;
+}
+function hideOrbitBar() {
+  if (els.orbitbar.hidden) return;
+  els.orbitbar.hidden = true;
+  if (scene && Number(els.orbitRange.value) !== 0) scene.setOrbitOffset(0);
+  els.orbitRange.value = '0';
+}
+function updateOrbit(minutes) {
+  const r = scene.setOrbitOffset(minutes);
+  if (!r) return;
+  const when = minutes === 0 ? 'At the exposure' : `${minutes > 0 ? '+' : '−'}${Math.abs(minutes)} min`;
+  els.orbitOut.textContent = `${when} · ${r.blocked ? 'Earth blocks the target' : 'target in view'}`;
+  els.orbitOut.className = r.blocked ? 'blocked' : 'clear';
+}
+els.orbitRange.addEventListener('input', () => updateOrbit(Number(els.orbitRange.value)));
+
+// ---------- B. tap the sky ----------
+function hidePick() {
+  els.pick.hidden = true;
+  if (scene) scene.markSky('pick', null);
+}
+function pickContext(obs) {
+  const ctx = { bodies: [] };
+  if (obs.pointing.type === 'radec' && !obs.extras.noPointing && obs.extras.target) {
+    ctx.target = { dirJ2000: radecToDir(obs.pointing.ra, obs.pointing.dec), name: obs.extras.target };
+  }
+  const from = obs.satellitePosition;
+  const seen = (km) => km.map((v, i) => v - from[i]); // direction from the spacecraft / observer
+  for (const m of obs.extras.skyMarkers || []) ctx.bodies.push({ dirJ2000: m.dirJ2000, name: m.label });
+  for (const b of obs.extras.skyBodies || []) ctx.bodies.push({ dirJ2000: b.centerKm, name: b.name });
+  if (obs.extras.sun) ctx.bodies.push({ dirJ2000: seen(obs.extras.sun), name: 'Sun' });
+  if (obs.extras.moon) ctx.bodies.push({ dirJ2000: seen(obs.extras.moon), name: 'Moon' });
+  return ctx;
+}
+async function onSkyTap(tap) {
+  if (state.mode === 'quiz') return quizGuess(tap);
+  if (!['explore', 'pov', 'revealed'].includes(state.mode) || !scene || !scene.current) return;
+  if (tap.earth) return hidePick();
+  const obs = scene.current.obs;
+  const info = await identify(tap.dirJ2000, tap.degPerPx, pickContext(obs));
+  if (!scene.current || scene.current.obs !== obs) return;
+  scene.markSky('pick', info.dirJ2000);
+  renderPick(els.pick, info, {
+    onArchive: (q) => selectMission('hubble-archive', { q }),
+    onClose: hidePick,
+  });
+}
+
+// ---------- E. live position ----------
+let liveTimer = null;
+function stopLive() {
+  clearInterval(liveTimer);
+  liveTimer = null;
+}
+function startLive(obs, mission) {
+  stopLive();
+  if (!obs.extras.live || !mission.livePosition) return;
+  liveTimer = setInterval(() => {
+    if (!scene || !scene.current || scene.current.obs !== obs) return stopLive();
+    if (state.mode === 'flying') return; // the camera is flying to where Hubble was
+    const now = new Date();
+    const p = mission.livePosition(now);
+    if (!p) return;
+    scene.setCraftPosition(p, now);
+    els.hudSub.textContent = `${now.toISOString().replace('T', ' ').slice(0, 19)} UTC · live`;
+  }, 1000);
+}
+
+// ---------- F. quiz ----------
+const quiz = { item: null, done: false, hint: null, last: null, rounds: 0, total: 0, tried: new Set() };
+
+async function startQuizRound(photoId) {
+  const mission = state.mission;
+  const item = mission.quizItem(photoId);
+  if (!item) return;
+  stopPlay();
+  stopLive();
+  overlay.hide();
+  const token = ++state.token;
+  state.photoId = photoId;
+  document.body.classList.remove('idle');
+  markSelected(els.gallery, photoId);
+  syncUrl();
+  showError(null);
+  els.empty.hidden = true;
+  els.hud.hidden = true;
+  els.timeline.hidden = true;
+  els.photoToggle.hidden = true;
+  setLoading('Loading the sky');
+  try {
+    await scenePromise;
+    if (token !== state.token) return;
+    await scene.showSkyOnly();
+  } catch (err) {
+    setLoading(null);
+    showError(`Could not start the quiz: ${err.message}`);
+    return;
+  }
+  if (token !== state.token) return;
+  setLoading(null);
+  Object.assign(quiz, { item, done: false, hint: null, last: null });
+  quiz.tried.add(photoId);
+  setMode('quiz');
+  renderQuiz();
+}
+
+function quizButton(label, cls, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.textContent = label;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function renderQuiz() {
+  const { item } = quiz;
+  if (!item) return;
+  const mk = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const q = mk('div', 'quiz-q');
+  const img = mk('img');
+  img.src = item.thumbUrl;
+  img.alt = item.title;
+  const t = mk('div');
+  t.append(mk('div', 'eyebrow', quiz.done ? 'Answer' : `Round ${quiz.rounds + 1}`), mk('h2', null, `Where is the ${item.title}?`));
+  q.append(img, t);
+  const parts = [q];
+  const actions = mk('div', 'actions');
+  if (!quiz.done) {
+    parts.push(mk('p', null, 'Drag to look around, scroll or pinch to zoom, then tap where you think it is on the sky.'));
+    if (quiz.hint) parts.push(mk('p', null, `Hint: ${quiz.hint}`));
+    else actions.append(quizButton('Hint', 'btn', showHint));
+    actions.append(quizButton('Give up', 'btn quiet', () => finishRound(null)));
+  } else {
+    const l = quiz.last;
+    parts.push(mk('div', 'quiz-score', l.err === null ? 'No guess · 0 points' : `${l.err.toFixed(1)}° off · ${l.points} points`));
+    const legend = mk('div', 'legend');
+    if (l.err !== null) legend.append(mk('span', 'g', 'your guess'));
+    legend.append(mk('span', 't', 'the picture'));
+    parts.push(legend);
+    parts.push(mk('p', null, `Total: ${quiz.total} points in ${quiz.rounds} round${quiz.rounds === 1 ? '' : 's'}.`));
+    actions.append(
+      quizButton('Next picture', 'btn primary', nextQuizRound),
+      quizButton('Watch the replay', 'btn', () => selectMission('hubble', { photo: item.id })),
+    );
+  }
+  parts.push(actions);
+  els.quiz.replaceChildren(...parts);
+  els.quiz.hidden = false;
+}
+
+async function showHint() {
+  const near = await constellationNear(radecToDir(quiz.item.ra, quiz.item.dec));
+  quiz.hint = near ? `it is near the stars of ${near}.` : 'it is far from any bright constellation figure.';
+  renderQuiz();
+}
+
+function quizGuess(tap) {
+  if (quiz.done || !quiz.item) return;
+  finishRound(tap.dirJ2000);
+}
+
+async function finishRound(guessDir) {
+  const truth = radecToDir(quiz.item.ra, quiz.item.dec);
+  const err = guessDir ? angleDeg(guessDir, truth) : null;
+  const points = err === null ? 0 : Math.round(100 * Math.exp(-err / 20));
+  quiz.done = true;
+  quiz.rounds++;
+  quiz.total += points;
+  quiz.last = { err, points };
+  scene.markSky('truth', truth);
+  if (guessDir) {
+    scene.markSky('guess', guessDir);
+    scene.skyArc(guessDir, truth);
+  }
+  renderQuiz();
+  // turn to show the answer (and the guess, when it is not too far away)
+  const mid = guessDir && err < 120 ? truth.map((v, i) => v + guessDir[i]) : truth;
+  await scene.aimAt(mid, guessDir ? Math.min(100, Math.max(25, err * 1.6 + 15)) : 30);
+}
+
+function nextQuizRound() {
+  const ids = state.photos.map((p) => p.id);
+  let pool = ids.filter((id) => !quiz.tried.has(id));
+  if (!pool.length) {
+    quiz.tried.clear();
+    pool = ids.filter((id) => id !== state.photoId);
+  }
+  const id = pool[Math.floor(Math.random() * pool.length)];
+  if (id) startQuizRound(id);
 }
 
 // ---------- mission + gallery ----------
 async function selectMission(id, { date, photo, q, observer } = {}) {
   stopPlay();
+  stopLive();
   state.mission = getMission(id);
   state.photoId = null;
   state.token++;
@@ -272,6 +506,9 @@ function setupTimeline() {
 
 // ---------- replay flow ----------
 async function selectPhoto(photoId, { fly = true } = {}) {
+  if (state.mission.quiz) return startQuizRound(photoId);
+  if (fly) stopLive();
+  hidePick();
   const token = ++state.token;
   const mission = state.mission;
   if (mission.prefetch) mission.prefetch(photoId); // head start on sky layers
@@ -292,6 +529,7 @@ async function selectPhoto(photoId, { fly = true } = {}) {
     setLoading(null);
     updateHud(current);
     setupTimeline();
+    startLive(obs, mission);
     els.photoToggle.hidden = !obs.extras.surfacePhoto;
     prefetchNeighbours(photoId);
     if (DEBUG) {
@@ -411,6 +649,9 @@ els.speed.addEventListener('click', () => {
 async function replay() {
   if (!scene || !scene.current) return;
   stopPlay();
+  hideOrbitBar(); // puts Hubble back at the exposure before the camera flies to it
+  // live: Hubble has moved on since the scene was built; rebuild it at the current time
+  if (scene.current.obs.extras.live) return selectPhoto(state.photoId);
   const token = ++state.token;
   overlay.hide();
   overlay.prepare(scene.current.obs);
@@ -429,6 +670,9 @@ async function replay() {
 async function skip() {
   if (!scene || !scene.current) return;
   stopPlay();
+  hideOrbitBar();
+  // live: rebuild at the current time so the view lands on where Hubble is now
+  if (scene.current.obs.extras.live) await selectPhoto(state.photoId, { fly: false });
   const token = ++state.token;
   scene.goTo('pov');
   setMode('pov');
@@ -437,10 +681,13 @@ async function skip() {
 
 function explore() {
   if (!scene || !scene.current) return;
+  stopPlay();
   state.token++;
   overlay.hide();
-  scene.goTo('explore'); // wide context view, not the establishing shot
+  // wide context view (not the establishing shot); with an orbit, the whole orbit ring
+  scene.goTo(scene.current.poses.orbitView ? 'orbitView' : 'explore');
   setMode('explore');
+  preloadSkyInfo();
 }
 
 // ---------- events ----------
@@ -478,6 +725,8 @@ window.addEventListener('keydown', (e) => {
     }
   }
 });
+
+scenePromise.then((s) => s.onTap(onSkyTap)).catch(() => {});
 
 scenePromise.catch((err) => {
   console.error(err);

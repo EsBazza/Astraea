@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { j2000ToThree, gmstRad, skyPatchBasis } from '../math/frames.js';
+import { j2000ToThree, threeToJ2000, gmstRad, skyPatchBasis, raySphere } from '../math/frames.js';
 import { createEarth } from './earth.js';
 import { createSky, label, makeRingTexture } from './sky.js';
 import { createSunMoon } from './sunMoon.js';
@@ -219,7 +219,7 @@ export async function createScene(container) {
    *              tilt up from the ground to the sky → naked-eye view → telescope.
    * `explore` keeps the wide context view for Free look.
    */
-  function buildShots(poses, { satPos, dir, lookTarget, preset, earthRadius, observer, sunDir }) {
+  function buildShots(poses, { satPos, dir, lookTarget, preset, earthRadius, observer, sunDir, noPointing }) {
     const explore = poses.overview;
     const tail = (poses.wide ? [poses.wide, poses.pov] : [poses.pov]).map((p) => ({ ...p }));
 
@@ -285,8 +285,10 @@ export async function createScene(container) {
     const chase = { ...poses.chase, duration: 2.4, ease: 'power2.inOut' };
     tail[0].fadeModel = true;
     tail.forEach((p, i) => (p.duration = i === tail.length - 1 ? 2.6 : 2.4));
-    const craftShots = [orbit, chase, ...tail];
-    if (!preset.earthIntro) return { ...poses, overview, explore, shots: craftShots, pov: tail[tail.length - 1] };
+    // no instrument direction to follow (e.g. live position): end orbiting the model
+    const craftShots = noPointing ? [orbit] : [orbit, chase, ...tail];
+    const last = craftShots[craftShots.length - 1];
+    if (!preset.earthIntro) return { ...poses, overview, explore, shots: craftShots, pov: last };
 
     // Earth intro: the whole globe (biased to its sunlit side), a slow drift
     // toward the spacecraft's side, then descend along an arc to the model.
@@ -316,7 +318,7 @@ export async function createScene(container) {
     };
     // the arc keeps the camera above the surface the whole way down
     const approach = { ...overview, up: poses.up.clone(), arc: { center: origin }, duration: 3.4, ease: 'power2.inOut' };
-    return { ...poses, overview: earthWide, explore, shots: [earthDrift, approach, ...craftShots], pov: tail[tail.length - 1] };
+    return { ...poses, overview: earthWide, explore, shots: [earthDrift, approach, ...craftShots], pov: last };
   }
 
   /** Mission-defined zoom: [wide FOV, final FOV] in degrees, celestial north up. */
@@ -363,6 +365,32 @@ export async function createScene(container) {
     return { ...poses, wide, pov };
   }
 
+  function useWorld(w) {
+    if (world === w) return;
+    if (world) {
+      scene.remove(world.root);
+      // CSS2D elements of detached objects would otherwise linger on screen.
+      world.root.traverse((o) => o.isCSS2DObject && o.element.remove());
+    }
+    world = w;
+    scene.add(w.root);
+    camera.near = w.preset.near;
+    camera.far = w.preset.far;
+    camera.updateProjectionMatrix();
+  }
+
+  /** Looking down on the whole orbit ring with Earth in the middle. */
+  function orbitViewPose(track, satPos, R, kmPerUnit) {
+    const a = j2000ToThree(track.positions[0]);
+    const b = j2000ToThree(track.positions[Math.min(24, track.positions.length - 1)]);
+    const n = a.clone().cross(b).normalize(); // orbit pole
+    if (n.y < 0) n.negate();
+    const sHat = satPos.clone().normalize();
+    const position = n.multiplyScalar(0.75).addScaledVector(sHat, 0.65).normalize().multiplyScalar(R * 4.8);
+    const up = Math.abs(position.clone().normalize().y) > 0.95 ? new THREE.Vector3(0, 0, -1) : UP.clone();
+    return { position, target: new THREE.Vector3(), fov: 40, up };
+  }
+
   /**
    * Render an observation. Returns diagnostics for the UI.
    * @param {import('../missions/types.js').Observation} obs
@@ -370,18 +398,8 @@ export async function createScene(container) {
    */
   async function show(obs, mission) {
     const w = await getWorld(obs.extras.scale);
-    if (world !== w) {
-      if (world) {
-        scene.remove(world.root);
-        // CSS2D elements of detached objects would otherwise linger on screen.
-        world.root.traverse((o) => o.isCSS2DObject && o.element.remove());
-      }
-      world = w;
-      scene.add(w.root);
-      camera.near = w.preset.near;
-      camera.far = w.preset.far;
-      camera.updateProjectionMatrix();
-    }
+    leaveSkyOnly();
+    useWorld(w);
     const { preset, earth, sky, sunMoon } = w;
 
     // Earth rotation and lighting. Drop the previous photo only when the new
@@ -436,14 +454,28 @@ export async function createScene(container) {
       fromSurface: !!model.none,
     });
     dynamic.add(visual.group);
-    sky.setTarget(visual.kind === 'line' ? pointing.dir : null, obs.extras.target);
+    const noPointing = !!obs.extras.noPointing; // the real pointing is unknown (live position)
+    visual.group.visible = !noPointing;
+    sky.setTarget(visual.kind === 'line' && !noPointing ? pointing.dir : null, obs.extras.target);
 
     // Photo-center marker (Earth-fixed) when the mission knows it
     earth.fixed.children.filter((c) => c.userData.marker).forEach((c) => {
       earth.fixed.remove(c);
       c.traverse((o) => o.isCSS2DObject && o.element.remove());
     });
-    const annotations = [visual.group];
+    const annotations = noPointing ? [] : [visual.group];
+    // The orbit around the moment (inertial, so it is drawn in space, not on Earth)
+    const track = obs.extras.orbitTrack;
+    if (track) {
+      const ring = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(track.positions.map((p) => j2000ToThree(p).multiplyScalar(1 / preset.kmPerUnit))),
+        new THREE.LineBasicMaterial({ color: 0x7fa8ff, transparent: true, opacity: 0.45, depthWrite: false }),
+      );
+      ring.frustumCulled = false;
+      ring.renderOrder = 4;
+      dynamic.add(ring);
+      annotations.push(ring);
+    }
     // Earth-fixed markers: the photo's centre, or the observer's location
     const markers = [];
     if (obs.extras.centroid) markers.push({ ...obs.extras.centroid, label: 'Photo center' });
@@ -463,6 +495,18 @@ export async function createScene(container) {
       annotations.push(ring);
     }
 
+    // Ground track (Earth-fixed lat/lon points), drawn on the turning globe
+    if (obs.extras.groundTrack) {
+      const gt = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(obs.extras.groundTrack.map(([lat, lon]) => earth.localPoint(lat, lon, 1.003))),
+        new THREE.LineBasicMaterial({ color: 0xffc45c, transparent: true, opacity: 0.75, depthWrite: false }),
+      );
+      gt.userData.marker = true;
+      gt.renderOrder = 6;
+      earth.fixed.add(gt);
+      annotations.push(gt);
+    }
+
     sky.setLayers(obs.extras.skyLayers || []);
     sky.setBodies(obs.extras.skyBodies || []);
     sky.setMarkers(obs.extras.skyMarkers || []);
@@ -474,12 +518,13 @@ export async function createScene(container) {
     if (poses.chase.position.length() < minR) {
       poses.chase.position.add(satPos.clone().normalize().multiplyScalar(minR - poses.chase.position.length() + preset.modelSize));
     }
-    poses = buildShots(poses, { satPos, dir: pointing.dir, lookTarget: visual.lookTarget, preset, earthRadius: earth.radius, observer: !!model.none, sunDir });
+    poses = buildShots(poses, { satPos, dir: pointing.dir, lookTarget: visual.lookTarget, preset, earthRadius: earth.radius, observer: !!model.none, sunDir, noPointing });
     // The revealed photo is drawn with object-fit: contain. On a portrait screen it
     // fills the width, so the instrument view must span the photo's field across
     // the width too, or the 3D view and the photo won't line up.
     const photoFit = !obs.extras.revealMode && !obs.extras.zoomFovs && !obs.extras.skyLayers;
     if (photoFit) poses.pov.fov = containFov(obs.extras.fovDeg);
+    if (track) poses.orbitView = orbitViewPose(track, satPos, earth.radius, preset.kmPerUnit);
     camera.up.copy(poses.up);
     controls.target.copy(poses.overview.target);
 
@@ -496,6 +541,8 @@ export async function createScene(container) {
       surfacePhoto: null,
       photoDisk: null,
       photoFit,
+      satPos: satPos.clone(),
+      scrubLine: null,
     };
     // Don't block on the photo: Blue Marble shows first, the photo fades in.
     applySurfacePhoto(w, obs, satPos);
@@ -512,12 +559,13 @@ export async function createScene(container) {
   // Telescope zoom: in the instrument view, the wheel (or pinch) changes the
   // field of view within the mission's range.
   let atPov = false;
+  const SKY_ZOOM = { minFovDeg: 4, maxFovDeg: 100 }; // sky-only view
   const keepLabels = () => !!(current && current.obs.extras.keepLabels);
   renderer.domElement.addEventListener(
     'wheel',
     (e) => {
-      const t = current && current.obs.extras.telescope;
-      if (!atPov || !t) return;
+      const t = skyOnly ? SKY_ZOOM : current && current.obs.extras.telescope;
+      if ((!atPov && !skyOnly) || !t) return;
       e.preventDefault();
       const f = camera.fov * Math.exp(e.deltaY * 0.0015);
       camera.fov = THREE.MathUtils.clamp(f, t.minFovDeg, t.maxFovDeg);
@@ -542,8 +590,8 @@ export async function createScene(container) {
   el.addEventListener('pointermove', (e) => {
     if (!touches.has(e.pointerId)) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const t = current && current.obs.extras.telescope;
-    if (!pinch || touches.size !== 2 || !atPov || !t) return;
+    const t = skyOnly ? SKY_ZOOM : current && current.obs.extras.telescope;
+    if (!pinch || touches.size !== 2 || (!atPov && !skyOnly) || !t) return;
     const d = spread();
     if (d < 1) return;
     camera.fov = THREE.MathUtils.clamp(pinch.fov * (pinch.dist / d), t.minFovDeg, t.maxFovDeg);
@@ -611,6 +659,224 @@ export async function createScene(container) {
     setAnnotations(false);
   }
 
+  // ---------- Orbit scrubber and live position ----------
+  const EARTH_R_KM = 6378.137;
+  const blockedFrom = (posKm, dirJ2000) => !!raySphere(posKm, dirJ2000, EARTH_R_KM);
+
+  /** Move the spacecraft (and turn Earth) without rebuilding the scene. */
+  function setCraftPosition(posKm, time) {
+    if (!current || !world) return null;
+    const p = j2000ToThree(posKm).multiplyScalar(1 / world.preset.kmPerUnit);
+    current.sat.pivot.position.copy(p);
+    if (time) world.earth.setGmst(gmstRad(time));
+    return p;
+  }
+
+  /**
+   * Put Hubble `minutes` from the exposure along its orbit. The sight line to
+   * the target is redrawn, ending on Earth (red) when Earth is in the way.
+   * @returns {{ blocked: boolean, altKm: number } | null}
+   */
+  function setOrbitOffset(minutes) {
+    const tr = current && current.obs.extras.orbitTrack;
+    if (!tr || !world) return null;
+    const i = THREE.MathUtils.clamp(Math.round((minutes - tr.startMin) / tr.stepMin), 0, tr.positions.length - 1);
+    const posKm = tr.positions[i];
+    const p = setCraftPosition(posKm, new Date(current.obs.timestamp.getTime() + minutes * 60000));
+    const dirJ = current.pointing.dirJ2000;
+    const blocked = blockedFrom(posKm, dirJ);
+    if (!current.scrubLine) {
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+        new THREE.LineBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false }),
+      );
+      line.frustumCulled = false;
+      line.renderOrder = 5;
+      dynamic.add(line);
+      current.annotations.push(line);
+      current.scrubLine = line;
+    }
+    const line = current.scrubLine;
+    const end = blocked
+      ? j2000ToThree(raySphere(posKm, dirJ, EARTH_R_KM)).multiplyScalar(1 / world.preset.kmPerUnit)
+      : p.clone().addScaledVector(current.pointing.dir, world.preset.skyRadius * 0.9);
+    line.geometry.setFromPoints([p, end]);
+    line.material.color.set(blocked ? 0xef6b5b : 0xffc45c);
+    const moved = minutes !== 0;
+    line.visible = moved;
+    current.visual.group.visible = !moved && !current.obs.extras.noPointing;
+    if (!moved) {
+      current.sat.pivot.position.copy(current.satPos);
+      world.earth.setGmst(gmstRad(current.obs.timestamp));
+    }
+    return { blocked, altKm: Math.hypot(...posKm) - EARTH_R_KM };
+  }
+
+  /** For each orbit-track point: can Hubble see the target from there? */
+  function orbitVisibility() {
+    const tr = current && current.obs.extras.orbitTrack;
+    if (!tr) return null;
+    return tr.positions.map((p) => !blockedFrom(p, current.pointing.dirJ2000));
+  }
+
+  // ---------- Tap to pick a point on the sky ----------
+  let tapCallback = null;
+  let tapStart = null;
+  const raycaster = new THREE.Raycaster();
+  el.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) {
+      if (tapStart) tapStart.multi = true; // a pinch, not a tap
+      return;
+    }
+    tapStart = { x: e.clientX, y: e.clientY, t: performance.now(), multi: false };
+  });
+  el.addEventListener('pointerup', (e) => {
+    const t = tapStart;
+    tapStart = null;
+    if (!e.isPrimary || !t || t.multi || !tapCallback || anim) return;
+    if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > 8 || performance.now() - t.t > 600) return; // a drag
+    const r = el.getBoundingClientRect();
+    raycaster.setFromCamera(
+      new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1),
+      camera,
+    );
+    const ray = raycaster.ray;
+    const earthHit =
+      !!world && world.earth.group.visible && ray.intersectsSphere(new THREE.Sphere(new THREE.Vector3(), world.earth.radius));
+    tapCallback({
+      dirJ2000: threeToJ2000(ray.direction.clone().normalize()),
+      earth: earthHit,
+      degPerPx: camera.fov / r.height,
+    });
+  });
+
+  // Rings on the sky (a picked object, a quiz guess, the answer) and a dashed arc.
+  const skyMarks = new Map(); // kind -> sprite
+  let skyArcLine = null;
+  const MARK_COLORS = { pick: 0xffc45c, guess: 0x7fd7ff, truth: 0xffc45c };
+  function markSky(kind, dirJ2000) {
+    let m = skyMarks.get(kind);
+    if (!dirJ2000) {
+      if (m && m.parent) m.parent.remove(m);
+      return;
+    }
+    if (!world) return;
+    if (!m) {
+      m = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: ringTexture,
+          color: MARK_COLORS[kind] || 0xffffff,
+          sizeAttenuation: false,
+          depthTest: false,
+          depthWrite: false,
+          transparent: true,
+        }),
+      );
+      m.scale.setScalar(kind === 'pick' ? 0.05 : 0.06);
+      m.renderOrder = 9;
+      skyMarks.set(kind, m);
+    }
+    m.position.copy(j2000ToThree(dirJ2000)).normalize().multiplyScalar(world.sky.radius * 0.97);
+    world.sky.group.add(m);
+  }
+  function skyArc(aJ2000, bJ2000) {
+    if (skyArcLine) {
+      if (skyArcLine.parent) skyArcLine.parent.remove(skyArcLine);
+      skyArcLine.geometry.dispose();
+      skyArcLine = null;
+    }
+    if (!aJ2000 || !bJ2000 || !world) return;
+    const a = j2000ToThree(aJ2000).normalize();
+    const b = j2000ToThree(bJ2000).normalize();
+    const angle = a.angleTo(b);
+    const axis = new THREE.Vector3().crossVectors(a, b);
+    if (axis.lengthSq() < 1e-12) return;
+    axis.normalize();
+    const pts = [];
+    for (let i = 0; i <= 96; i++) {
+      pts.push(a.clone().applyAxisAngle(axis, (angle * i) / 96).multiplyScalar(world.sky.radius * 0.96));
+    }
+    const r = world.sky.radius;
+    skyArcLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineDashedMaterial({ color: 0xffc45c, dashSize: r * 0.012, gapSize: r * 0.008, depthTest: false, depthWrite: false, transparent: true }),
+    );
+    skyArcLine.computeLineDistances();
+    skyArcLine.frustumCulled = false;
+    skyArcLine.renderOrder = 8;
+    world.sky.group.add(skyArcLine);
+  }
+
+  // ---------- Sky-only view (the quiz): stand at Earth's centre and look around ----------
+  let skyOnly = false;
+  function lookFromCenter(dirThree) {
+    camera.position.set(0, 0, 0);
+    controls.target.copy(dirThree).normalize().multiplyScalar(0.01);
+    camera.lookAt(controls.target);
+  }
+  async function showSkyOnly() {
+    const w = await getWorld('LEO');
+    useWorld(w);
+    stopAnim();
+    current = null;
+    scene.remove(dynamic);
+    dynamic = new THREE.Group();
+    scene.add(dynamic);
+    w.earth.group.visible = false;
+    w.sky.setLayers([]);
+    w.sky.setBodies([]);
+    w.sky.setMarkers([]);
+    w.sky.setTarget(null);
+    w.sky.setSun(null);
+    for (const k of skyMarks.keys()) markSky(k, null);
+    skyArc(null, null);
+    skyOnly = true;
+    atPov = false;
+    setLabels(true);
+    camera.up.set(0, 1, 0);
+    camera.fov = 70;
+    camera.updateProjectionMatrix();
+    lookFromCenter(new THREE.Vector3(0, 0, -1));
+    controls.enableZoom = false;
+    controls.enablePan = false;
+    controls.rotateSpeed = -0.35; // drag the sky, not the camera
+    controls.enabled = true;
+  }
+  function leaveSkyOnly() {
+    for (const k of skyMarks.keys()) markSky(k, null);
+    skyArc(null, null);
+    if (!skyOnly) return;
+    skyOnly = false;
+    controls.enableZoom = true;
+    controls.enablePan = true;
+    controls.rotateSpeed = 1;
+    if (world) world.earth.group.visible = true;
+  }
+  /** Sky-only view: turn to a direction (and field of view) smoothly. */
+  function aimAt(dirJ2000, fovDeg = camera.fov, duration = 1.2) {
+    if (!skyOnly) return Promise.resolve();
+    const from = controls.target.clone().normalize();
+    const to = j2000ToThree(dirJ2000).normalize();
+    const f0 = camera.fov;
+    const k = { t: 0 };
+    return new Promise((resolve) => {
+      gsap.to(k, {
+        t: 1,
+        duration,
+        ease: 'power2.inOut',
+        onUpdate: () => {
+          lookFromCenter(from.clone().lerp(to, k.t));
+          camera.fov = f0 + (fovDeg - f0) * k.t;
+          camera.updateProjectionMatrix();
+        },
+        onComplete: () => {
+          controls.update();
+          resolve();
+        },
+      });
+    });
+  }
+
   // Render loop
   const clock = new THREE.Clock();
   function frame() {
@@ -671,6 +937,19 @@ export async function createScene(container) {
   return {
     show,
     goTo,
+    setOrbitOffset,
+    orbitVisibility,
+    setCraftPosition,
+    onTap(cb) {
+      tapCallback = cb;
+    },
+    markSky,
+    skyArc,
+    showSkyOnly,
+    aimAt,
+    get skyOnly() {
+      return skyOnly;
+    },
     flyIn,
     stopAnim,
     setConstellations(v) {

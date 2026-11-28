@@ -11,6 +11,13 @@ Pick a NASA photo and watch a 3D replay of how it was taken. The app shows the s
   - Positions, phases, sizes, spin axes, Saturn's rings and Jupiter's moons are computed for that moment.
   - The Sun ends on the real SDO image nearest that time.
   - Scroll to change magnification.
+- **Live**: where Hubble is right now (updating every second), its ground track, and its next passes over a place, with whether each one is visible to the naked eye.
+- **Quiz**: see a Hubble picture, find it on the sky, and score by how many degrees off your guess was.
+
+Everywhere:
+- **Tap the sky** (in Free look or a telescope view) to identify a star, planet or the target, and search the Hubble archive there.
+- **Orbit scrubber** (Free look on a Hubble picture): drag Hubble along its orbit around the exposure and see when Earth blocks the target.
+- **DSCOVR**: Compare drags a divider between the 3D model and the real photo; ▶ plays the day as a time-lapse on the globe.
 
 See `PLAN.md` for the brief and `docs/FINDINGS.md` for everything verified about the data, frames and conventions.
 

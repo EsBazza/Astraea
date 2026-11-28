@@ -76,6 +76,16 @@
           <button type="button" id="btn-speed" class="btn speed" aria-label="Playback speed">1×</button>
         </div>
 
+        <div id="orbitbar" class="orbitbar" hidden>
+          <div class="orbit-label"><label for="orbit-range">Hubble's orbit around the exposure</label><span id="orbit-summary"></span></div>
+          <div class="orbit-vis" id="orbit-vis" aria-hidden="true"></div>
+          <input type="range" id="orbit-range" min="-48" max="48" step="1" value="0" />
+          <output id="orbit-out" for="orbit-range"></output>
+        </div>
+
+        <section id="pick" class="pick" hidden aria-live="polite" aria-label="Selected object"></section>
+        <section id="quiz" class="quiz" hidden aria-live="polite" aria-label="Quiz"></section>
+
         <div id="overlay" class="overlay" hidden></div>
         <div id="debug" class="debug" hidden></div>
 

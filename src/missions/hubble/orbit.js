@@ -8,10 +8,11 @@ import { mjdToDate, radecToDir, angleDeg } from '../../math/basic.js';
 import { getJson } from '../http.js';
 
 const TLE_VALID_DAYS = 14;
+const TRACK_MINUTES = 48;
 const MS_DAY = 86400000;
 
 let currentTle = null;
-function loadCurrentTle() {
+export function loadCurrentTle() {
   if (!currentTle) {
     currentTle = getJson('/api/tle?catnr=20580').catch((err) => {
       currentTle = null;
@@ -47,6 +48,7 @@ export async function hubbleAt({ time, ra, dec, preTle }) {
   const epoch = mjdToDate(satrec.jdsatepoch + (satrec.jdsatepochF || 0) - 2400000.5);
   const ageDays = Math.abs(time - epoch) / MS_DAY;
   let pv;
+  let centerMs = time.getTime(); // the propagation time standing in for `time`
   if (ageDays <= TLE_VALID_DAYS) {
     pv = propagate(satrec, time);
   } else {
@@ -60,11 +62,15 @@ export async function hubbleAt({ time, ra, dec, preTle }) {
       const minutes = k % 2 ? (k + 1) / 2 : -k / 2;
       const cand = propagate(satrec, new Date(base + minutes * 60000));
       if (!cand || !cand.position) continue;
-      if (!pv) pv = cand;
+      if (!pv) {
+        pv = cand;
+        centerMs = base + minutes * 60000;
+      }
       const pos = [cand.position.x, cand.position.y, cand.position.z];
       const earthAngle = (Math.asin(6378.137 / Math.hypot(...pos)) * 180) / Math.PI;
       if (angleDeg(dirJ, pos.map((v) => -v)) > earthAngle + 20) {
         pv = cand;
+        centerMs = base + minutes * 60000;
         break;
       }
     }
@@ -76,8 +82,15 @@ export async function hubbleAt({ time, ra, dec, preTle }) {
     throw new Error('Could not compute the Hubble orbit position');
   }
   const position = [pv.position.x, pv.position.y, pv.position.z]; // TEME ≈ J2000 (~0.3°)
+  // One orbit (~95 min) either side, a point a minute, for the orbit scrubber.
+  const track = { startMin: -TRACK_MINUTES, stepMin: 1, positions: [] };
+  for (let m = -TRACK_MINUTES; m <= TRACK_MINUTES; m++) {
+    const p = propagate(satrec, new Date(centerMs + m * 60000));
+    track.positions.push(p && p.position ? [p.position.x, p.position.y, p.position.z] : position);
+  }
   return {
     position,
+    track,
     altKm: Math.hypot(...position) - 6378.137,
     historical: historical && ageDays <= TLE_VALID_DAYS,
     approxNotes,
