@@ -19,7 +19,9 @@ export function createSunMoon(kmPerUnit) {
 
   const moon = new THREE.Mesh(
     new THREE.SphereGeometry(MOON_RADIUS_KM / kmPerUnit, 48, 24),
-    new THREE.MeshStandardMaterial({ color: 0x9b9b9b, roughness: 1, metalness: 0 }),
+    // The Moon's albedo is ~0.12 (darker than worn asphalt); next to sunlit
+    // Earth in EPIC photos it looks dark grey-brown.
+    new THREE.MeshStandardMaterial({ color: 0x4a443d, roughness: 1, metalness: 0, envMapIntensity: 0 }),
   );
   moon.visible = false;
   const moonLabel = label('Moon', 'label-moon');

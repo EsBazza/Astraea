@@ -1,10 +1,16 @@
 // Wiring: mission picker -> gallery -> scene -> photo reveal.
 import { MISSIONS, getMission } from './missions/index.js';
-import { createScene } from './scene/createScene.js';
 import { renderMissionPicker } from './ui/missionPicker.js';
-import { renderGallery, renderSkeleton, renderMessage, renderDateControls, markSelected } from './ui/gallery.js';
+import {
+  renderGallery,
+  renderSkeleton,
+  renderMessage,
+  renderDateControls,
+  renderSearchControls,
+  markSelected,
+  renderNotable,
+} from './ui/gallery.js';
 import { createOverlay } from './ui/overlay.js';
-import { renderDiagnostics } from './ui/debug.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -21,6 +27,7 @@ const els = {
   skip: $('btn-skip'),
   explore: $('btn-explore'),
   constellations: $('chk-constellations'),
+  notable: $('notable'),
   photoToggle: $('toggle-photo'),
   photo: $('chk-photo'),
   timeline: $('timeline'),
@@ -48,7 +55,10 @@ const state = {
 };
 
 let scene = null;
-const scenePromise = createScene(els.viewport).then((s) => (scene = s));
+// three.js + the scene load in parallel with the gallery (separate chunk).
+const scenePromise = import('./scene/createScene.js')
+  .then(({ createScene }) => createScene(els.viewport))
+  .then((s) => (scene = s));
 const overlay = createOverlay(els.overlay, { onReplay: () => replay(), onExplore: () => explore() });
 
 // ---------- helpers ----------
@@ -91,6 +101,7 @@ function syncUrl() {
   const p = new URLSearchParams();
   p.set('mission', state.mission.id);
   if (state.query && state.query.date) p.set('date', state.query.date);
+  if (state.query && state.query.q) p.set('q', state.query.q);
   if (state.photoId) p.set('photo', state.photoId);
   if (DEBUG) p.set('debug', '1');
   history.replaceState(null, '', `${location.pathname}?${p}`);
@@ -130,7 +141,7 @@ function setMode(mode) {
 }
 
 // ---------- mission + gallery ----------
-async function selectMission(id, { date, photo } = {}) {
+async function selectMission(id, { date, photo, q } = {}) {
   state.mission = getMission(id);
   state.photoId = null;
   state.token++;
@@ -144,10 +155,17 @@ async function selectMission(id, { date, photo } = {}) {
   setMode('idle');
   renderMissionPicker(els.picker, MISSIONS, state.mission.id, (mid) => mid !== state.mission.id && selectMission(mid));
   els.controls.replaceChildren();
+  els.notable.hidden = true;
   els.timeline.hidden = true;
   renderSkeleton(els.gallery);
   try {
     const mission = state.mission;
+    if (mission.notable) {
+      mission.notable().then((items) => {
+        if (state.mission !== mission) return;
+        renderNotable(els.notable, items, (it) => selectMission(mission.id, { date: it.query.date, photo: it.photoId }));
+      });
+    }
     if (mission.query.type === 'date') {
       const dates = await mission.availableDates();
       if (state.mission !== mission) return;
@@ -157,12 +175,21 @@ async function selectMission(id, { date, photo } = {}) {
         state.query = { date: nd };
         loadPhotos();
       });
+    } else if (mission.query.type === 'search') {
+      state.query = { q: q || '' };
+      const render = () =>
+        renderSearchControls(els.controls, mission.query, state.query.q, (nq) => {
+          state.query = { q: nq };
+          render();
+          loadPhotos();
+        });
+      render();
     } else {
       state.query = await mission.defaultQuery();
     }
     await loadPhotos({ autoSelect: photo });
   } catch (err) {
-    renderMessage(els.gallery, `Could not load ${state.mission.label} data: ${err.message}`, () => selectMission(id, { date, photo }));
+    renderMessage(els.gallery, `Could not load ${state.mission.label} data: ${err.message}`, () => selectMission(id, { date, photo, q }));
   }
 }
 
@@ -170,7 +197,13 @@ async function loadPhotos({ autoSelect } = {}) {
   const mission = state.mission;
   const query = state.query;
   syncUrl();
-  renderSkeleton(els.gallery);
+  if (mission.query.requireQuery && !query.q) {
+    state.photos = [];
+    renderMessage(els.gallery, mission.query.emptyLabel || 'Search to see photos.');
+    return;
+  }
+  if (mission.query.loadingText && query.q) renderMessage(els.gallery, mission.query.loadingText);
+  else renderSkeleton(els.gallery);
   try {
     const photos = await mission.listPhotos(query);
     if (state.mission !== mission || state.query !== query) return;
@@ -204,7 +237,8 @@ async function selectPhoto(photoId, { fly = true } = {}) {
   els.empty.hidden = true;
   setLoading(fly ? 'Loading observation…' : null);
   try {
-    const [obs] = await Promise.all([mission.getObservation(photoId), scenePromise]);
+    const onProgress = (text) => token === state.token && fly && setLoading(text);
+    const [obs] = await Promise.all([mission.getObservation(photoId, { onProgress }), scenePromise]);
     if (token !== state.token) return;
     if (fly) setLoading('Placing spacecraft…');
     const current = await scene.show(obs, mission);
@@ -216,7 +250,7 @@ async function selectPhoto(photoId, { fly = true } = {}) {
     prefetchNeighbours(photoId);
     if (DEBUG) {
       els.debug.hidden = false;
-      renderDiagnostics(els.debug, current, scene);
+      import('./ui/debug.js').then(({ renderDiagnostics }) => renderDiagnostics(els.debug, current, scene));
     }
 
     if (!fly) {
@@ -346,4 +380,4 @@ scenePromise.catch((err) => {
 });
 
 setMode('idle');
-selectMission(state.mission.id, { date: params.get('date'), photo: params.get('photo') });
+selectMission(state.mission.id, { date: params.get('date'), photo: params.get('photo'), q: params.get('q') || '' });

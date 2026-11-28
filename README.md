@@ -3,7 +3,10 @@
 Pick a NASA photo and watch a 3D replay of how it was taken. The app shows the spacecraft at its real position, aimed the way it really pointed, with the real Sun, Moon and stars. The camera then flies into the instrument's point of view and cross-fades to the real image.
 
 - **DSCOVR / EPIC**: Earth from the L1 point, about 1.5 million km away. Every EPIC photo since 2015 is available, by date.
-- **Hubble**: 17 curated famous images, seen from low Earth orbit.
+  - The photo is projected onto the 3D globe, and the day slider becomes a real-cloud time-lapse.
+  - Moon crossings are flagged.
+- **Hubble**: 25 curated ESA/Hubble pictures, or search all of them. Each zooms from a sky survey into the picture at its true place on the sky.
+- **Hubble archive**: type a target to list Hubble's real observations of it, then replay any one at its exact time and pointing.
 
 See `PLAN.md` for the brief and `docs/FINDINGS.md` for everything verified about the data, frames and conventions.
 
@@ -47,6 +50,8 @@ node scripts/resolve-hubble.mjs            # observation times from MAST (~5 min
 node scripts/resolve-hubble.mjs lagoon     # just some, merged into the JSON
 node scripts/pick-hst-tles.mjs             # historical orbits (needs the local Space-Track history)
 ```
+
+To refresh the Moon-crossing list, run `node scripts/find-epic-transits.mjs`. It scans every EPIC day (about 20 min) and can resume via `data/cache/`.
 
 The Space-Track history (`data/private/`) is downloaded once with `scripts/fetch-hst-history.mjs`. It stays local and out of git (see `docs/FINDINGS.md`).
 

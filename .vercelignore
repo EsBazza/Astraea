@@ -1,0 +1,4 @@
+# Never upload local-only Space-Track data (see docs/FINDINGS.md)
+data/
+src/missions/hubble/*.local.json
+.env

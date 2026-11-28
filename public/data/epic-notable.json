@@ -1,0 +1,85 @@
+{
+ "generated": "2026-11-28T10:25:12.492Z",
+ "method": "Moon vs Earth angular separation seen from DSCOVR, from EPIC metadata (J2000 positions); in front when closer than Earth",
+ "daysScanned": 3696,
+ "transits": [
+  {
+   "image": "epic_1b_20210211004104",
+   "date": "2021-02-11 00:41:04",
+   "kind": "transit",
+   "sepDeg": 0.2253,
+   "depth": 0.649
+  },
+  {
+   "image": "epic_1b_20210211005709",
+   "date": "2021-02-11 00:57:09",
+   "kind": "transit",
+   "sepDeg": 0.1818,
+   "depth": 0.88
+  },
+  {
+   "image": "epic_1b_20210211011209",
+   "date": "2021-02-11 01:12:09",
+   "kind": "transit",
+   "sepDeg": 0.1445,
+   "depth": 1
+  },
+  {
+   "image": "epic_1b_20210211012604",
+   "date": "2021-02-11 01:26:04",
+   "kind": "transit",
+   "sepDeg": 0.1152,
+   "depth": 1
+  },
+  {
+   "image": "epic_1b_20210211014104",
+   "date": "2021-02-11 01:41:04",
+   "kind": "transit",
+   "sepDeg": 0.0954,
+   "depth": 1
+  },
+  {
+   "image": "epic_1b_20210211015604",
+   "date": "2021-02-11 01:56:04",
+   "kind": "transit",
+   "sepDeg": 0.0953,
+   "depth": 1
+  },
+  {
+   "image": "epic_1b_20210211021209",
+   "date": "2021-02-11 02:12:09",
+   "kind": "transit",
+   "sepDeg": 0.1169,
+   "depth": 1
+  },
+  {
+   "image": "epic_1b_20210211022709",
+   "date": "2021-02-11 02:27:09",
+   "kind": "transit",
+   "sepDeg": 0.1492,
+   "depth": 1
+  },
+  {
+   "image": "epic_1b_20210211024604",
+   "date": "2021-02-11 02:46:04",
+   "kind": "transit",
+   "sepDeg": 0.1975,
+   "depth": 0.797
+  },
+  {
+   "image": "epic_1b_20210211025709",
+   "date": "2021-02-11 02:57:09",
+   "kind": "transit",
+   "sepDeg": 0.2279,
+   "depth": 0.635
+  },
+  {
+   "image": "epic_1b_20210211031209",
+   "date": "2021-02-11 03:12:09",
+   "kind": "transit",
+   "sepDeg": 0.2702,
+   "depth": 0.411
+  }
+ ],
+ "inFrame": []
+}

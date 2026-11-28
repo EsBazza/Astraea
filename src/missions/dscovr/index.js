@@ -1,5 +1,5 @@
 // DSCOVR / EPIC mission module. All EPIC-specific knowledge lives here.
-import { epicFilenameTime } from '../../math/frames.js';
+import { epicFilenameTime } from '../../math/basic.js';
 import { getJson } from '../http.js';
 
 const byId = new Map(); // image name -> raw EPIC entry
@@ -34,6 +34,35 @@ export default {
     forward: [0, 0, 1],
     up: [0, 1, 0],
     credit: 'DSCOVR model: NASA 3D Resources',
+  },
+
+  /**
+   * Notable photos: days when the Moon passed in front of Earth, from
+   * scripts/find-epic-transits.mjs. One entry per day (the deepest transit).
+   * @returns {Promise<{ label: string, detail: string, query: object, photoId: string }[]>}
+   */
+  async notable() {
+    let data;
+    try {
+      data = await getJson('/data/epic-notable.json');
+    } catch {
+      return [];
+    }
+    if (!data || !Array.isArray(data.transits)) return []; // not generated yet
+    const byDay = new Map();
+    for (const h of data.transits || []) {
+      const day = h.date.slice(0, 10);
+      const best = byDay.get(day);
+      if (!best || h.depth > best.depth) byDay.set(day, h);
+    }
+    return [...byDay.values()]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map((h) => ({
+        label: h.date.slice(0, 10),
+        detail: `Moon crossing Earth · ${Math.round(h.depth * 100)}% over the disc`,
+        query: { date: h.date.slice(0, 10) },
+        photoId: h.image,
+      }));
   },
 
   async availableDates() {

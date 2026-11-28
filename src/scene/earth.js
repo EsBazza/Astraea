@@ -31,7 +31,7 @@ void main() {
  * @param {number} kmPerUnit
  * @param {THREE.Texture} texture
  */
-export function createEarth(kmPerUnit, texture) {
+export function createEarth(kmPerUnit, texture, lightsTexture = null) {
   const radius = EARTH_RADIUS_KM / kmPerUnit;
   const group = new THREE.Group();
   group.name = 'earth';
@@ -50,6 +50,13 @@ export function createEarth(kmPerUnit, texture) {
     photoScale: { value: new THREE.Vector2(1, 1) },
     photoCamPos: { value: new THREE.Vector3() },
     photoBlend: { value: 0 },
+    // City lights on the night side (emissive, fades across the terminator)
+    lightsTex: { value: lightsTexture || null },
+    lightsOn: { value: lightsTexture ? 1 : 0 },
+    sunDirWorld: { value: new THREE.Vector3(1, 0, 0) },
+    // A body between the camera and Earth in the photo (the Moon during a
+    // transit): those photo pixels show the body, not Earth, so skip them.
+    photoOccluder: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
   const material = new THREE.MeshPhongMaterial({ map: texture, shininess: 6, specular: new THREE.Color(0x1a2433) });
   material.onBeforeCompile = (shader) => {
@@ -66,16 +73,37 @@ export function createEarth(kmPerUnit, texture) {
         `#include <common>
 uniform sampler2D photoTex; uniform mat4 photoView; uniform vec2 photoCenter; uniform vec2 photoScale;
 uniform vec3 photoCamPos; uniform float photoBlend;
+uniform sampler2D lightsTex; uniform float lightsOn; uniform vec3 sunDirWorld; uniform vec4 photoOccluder;
 varying vec3 vPhotoWorld; varying vec3 vPhotoNormal;`,
       )
       .replace(
         '#include <opaque_fragment>',
-        `if (photoBlend > 0.0) {
+        `if (lightsOn > 0.0) {
+  float night = smoothstep(0.08, -0.12, dot(normalize(vPhotoNormal), sunDirWorld));
+  vec3 city = texture2D(lightsTex, vMapUv).rgb;
+  outgoingLight += city * vec3(1.0, 0.82, 0.55) * 1.6 * night * lightsOn;
+}
+if (photoBlend > 0.0) {
   vec4 pv = photoView * vec4(vPhotoWorld, 1.0);
   if (pv.z < 0.0) {
     vec2 uv = photoCenter + (pv.xy / -pv.z) * photoScale;
     float facing = dot(normalize(vPhotoNormal), normalize(photoCamPos - vPhotoWorld));
     float w = smoothstep(0.0, 0.08, facing);
+    if (photoOccluder.w > 0.0) {
+      vec3 d = vPhotoWorld - photoCamPos;
+      float L = length(d);
+      vec3 dir = d / L;
+      vec3 oc = photoCamPos - photoOccluder.xyz;
+      float b = dot(oc, dir);
+      float disc = b * b - (dot(oc, oc) - photoOccluder.w * photoOccluder.w);
+      // closest approach of the line of sight to the body's centre, if the body
+      // lies between the camera and this surface point
+      if (b < 0.0 && -b < L) {
+        float dmin = sqrt(max(0.0, dot(oc, oc) - b * b));
+        // soft edge just outside the limb covers the photo's blurred lunar edge
+        w *= smoothstep(photoOccluder.w, photoOccluder.w * 1.07, dmin);
+      }
+    }
     if (w > 0.0 && uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
       outgoingLight = mix(outgoingLight, texture2D(photoTex, uv).rgb, w * photoBlend);
     }
@@ -115,6 +143,7 @@ varying vec3 vPhotoWorld; varying vec3 vPhotoNormal;`,
     },
     setSunDir(dirThree) {
       atmoUniforms.sunDir.value.copy(dirThree).normalize();
+      photo.sunDirWorld.value.copy(dirThree).normalize();
     },
     /**
      * Project a full-disk photo taken from `camPos` (scene units, looking at
@@ -136,6 +165,11 @@ varying vec3 vPhotoWorld; varying vec3 vPhotoNormal;`,
       photo.photoScale.value.set(disk.r / tanLimb, (disk.r * aspect) / tanLimb);
       photo.photoCenter.value.set(disk.cx, 1 - disk.cy); // texture v runs bottom-up
       photo.photoTex.value = tex;
+    },
+    /** @param {THREE.Vector3|null} center scene units  @param {number} r scene units */
+    setPhotoOccluder(center, r) {
+      if (center) photo.photoOccluder.value.set(center.x, center.y, center.z, r);
+      else photo.photoOccluder.value.set(0, 0, 0, 0);
     },
     clearPhoto() {
       photo.photoBlend.value = 0;

@@ -1,7 +1,7 @@
 // Low-precision ephemerides for missions that do not ship Sun/Moon vectors.
 // Accuracy ~0.01° for the Sun (Astronomical Almanac low-precision formula), more
 // than enough for lighting.
-import { DEG } from './frames.js';
+import { DEG } from './basic.js';
 
 const AU_KM = 149597870.7;
 

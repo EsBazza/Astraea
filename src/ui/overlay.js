@@ -93,7 +93,27 @@ export function createOverlay(root, { onReplay, onExplore }) {
     explore.className = 'btn';
     explore.textContent = 'Explore 3D';
     explore.addEventListener('click', onExplore);
-    actions.append(replay, explore);
+    const share = document.createElement('button');
+    share.type = 'button';
+    share.className = 'btn';
+    share.textContent = 'Share';
+    share.addEventListener('click', async () => {
+      // the URL already encodes mission, date/search and photo
+      const url = location.href;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: `Mission Replay: ${obs.extras.target}`, url });
+          return;
+        }
+        await navigator.clipboard.writeText(url);
+        share.textContent = 'Link copied';
+      } catch (err) {
+        if (err && err.name === 'AbortError') return; // share sheet dismissed
+        share.textContent = 'Copy failed';
+      }
+      setTimeout(() => (share.textContent = 'Share'), 2000);
+    });
+    actions.append(replay, explore, share);
     const full = obs.extras.imageFullUrl || obs.extras.sourceUrl;
     if (full) {
       const a = document.createElement('a');

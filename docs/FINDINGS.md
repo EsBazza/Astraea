@@ -134,6 +134,22 @@ No chosen source needs a key. `.env.example` keeps `NASA_API_KEY` only for an op
 - **Survey underneath:** CDS hips2fits DSS2 colour, TAN, north up and east left. The first request for a field can take more than 6 s; the fly-in (about 8 s) usually hides it.
 - **Alignment verified by eye** with the debug "Picture opacity" slider. Pillars (PA −35°) and Whirlpool (PA +92°) coincide exactly with the DSS structures underneath, which confirms the rotation sign, parity, scale and reference pixel.
 
+### Moon crossings (V4)
+- `scripts/find-epic-transits.mjs` scanned all 3,696 days and 11 years of EPIC metadata. For each photo it computes the Moon–Earth angular separation as seen from DSCOVR and compares it with both angular radii; the Moon must also be nearer than Earth.
+- The current "natural" collection has **one** crossing day: **2021-02-11** (11 photos, up to the whole lunar disc over Earth). The found photo shows the Moon in front of Earth.
+- No other photo has the Moon anywhere in EPIC's 0.62° field. The well-known 2015-07-16 and 2016-07-05 crossings are **not** in this collection (those dates return no photos).
+- **Photo projection during a crossing:** the photo contains the Moon's disc. The globe shader skips photo pixels whose line of sight from DSCOVR passes within the Moon's limb, with a 7% feather, and falls back to Blue Marble there.
+
+### Hubble archive and search (V5)
+- **MAST preview downloads** (`/api/v0.1/Download/file?uri=mast:HST/product/..._drz.jpg`) take **40–90 s** for about 1 MB, which is unusable interactively.
+- **HLA fitscut** (`hla.stsci.edu/cgi-bin/fitscut.cgi?red=<dataset>&size=N&format=jpeg`) takes about 1 s and sends CORS `*`. The dataset name is the HAP obs_id without its final exposure token.
+- HLA coverage is partial: only 4 of 80 M57 observations had a preview. For missing datasets HLA answers **HTTP 200 with a blank white JPEG** (or 400). Blank previews are detected in the browser by luminance variance on a 32 px copy, and those replays end in the sky instead.
+- `/api/mast?op=list` (newest science images of a field): 18 s for M57 with a cold cache.
+- **ESA/Hubble search** (`esahubble.org/images/?search=`): results are embedded as a JS array in the page and parsed server-side (`api/_esa.js`, shared with `scripts/resolve-esa.mjs`). Ranking is ESA's own.
+  - A searched picture is registered live, and its observation time is the earliest HST science image of the field in the 4 years before release.
+  - Example: the Bubble Nebula (heic1608a) gave 2015-11-22, with an exact Space-Track orbit, about 21 s end to end.
+- `/api/hst-tle` serves the nearest element set from the local Space-Track history (within 3 days). It answers 404 wherever the git-ignored history file is absent, and `.vercelignore` keeps `data/` out of any upload.
+
 ### Space-Track.org (historical Hubble TLEs)
 Read from space-track.org/documentation (2026-11-28). The full user agreement and the REST rules pages are behind login and were only partly readable.
 - **Rate limits:** "Limit API queries to less than 30 requests per 1 minute(s) and 300 requests per 1 hour(s)". The **gp_history** class is limited to **"1 / lifetime"** per object: "Once you download an object's history, you need to store it on your own servers; do not download it again." Accounts can be suspended for violations.

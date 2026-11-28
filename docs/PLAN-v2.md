@@ -191,6 +191,17 @@ A Space-Track account. The user runs the script once, or gives the credentials f
   - Pictures switched to ESA/Hubble, whose published registration replaced the hand-tuned fovDeg/rotationDeg and the planned alignment sliders. The debug view keeps a "Picture opacity" slider to verify alignment.
   - Staged zoom: survey, then the picture, rolled to the picture's up direction.
   - The replay ends in the sky with the details card.
+- **V4 done** (2026-11-28):
+  - Full EPIC scan: one Moon crossing day (2021-02-11), shown as a "Moon crossings" chip; the Moon's disc is masked out of the projected photo.
+  - City lights on the night side.
+- **V5 done** (2026-11-28):
+  - 25 curated pictures, all registered.
+  - Search across all ESA/Hubble pictures, with live registration, live MAST lookup and the local orbit history.
+  - New **Hubble archive** tab: any science observation of a field, replayed at its exact time and pointing, ending on its HLA preview when one exists.
+- **V7 done** (2026-11-28):
+  - Main bundle 19.5 KB gzip; three.js and the scene in their own chunks, satellite.js and the debug panel loaded on demand.
+  - Share button (Web Share, or copy link).
+  - Deploy (D6) still on hold by decision.
 - **V6 done early** (2026-11-28): Space-Track history fetched once, all 17 targets on historical element sets, local-only.
 
 ## Order and milestones

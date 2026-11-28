@@ -1,5 +1,5 @@
 // Read each curated picture's sky registration from its ESA/Hubble page and
-// write src/missions/hubble/registration.js.
+// write src/missions/hubble/registration.js (parsing shared with api/esa.js).
 //
 // ESA/Hubble pages carry AVM-derived data, exposed as a WorldWideTelescope
 // link: ra, dec (reference position), x, y (reference pixel in the 1280 px
@@ -8,74 +8,26 @@
 // checked against "North is N° left of vertical" on the page).
 //   node scripts/resolve-esa.mjs
 import { writeFileSync } from 'node:fs';
-import { CURATED, esaUrls } from '../src/missions/hubble/targets.js';
+import { CURATED } from '../src/missions/hubble/targets.js';
+import { esaUrls, parseRegistration, jpegSize } from '../api/_esa.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const UA = { 'User-Agent': 'mission-replay/0.1 (educational, local)' };
 
-/** width/height from a JPEG's SOF marker */
-function jpegSize(buf) {
-  let i = 2;
-  while (i < buf.length) {
-    if (buf[i] !== 0xff) { i++; continue; }
-    const marker = buf[i + 1];
-    const len = buf.readUInt16BE(i + 2);
-    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
-      return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
-    }
-    i += 2 + len;
-  }
-  return null;
-}
-
-const decode = (s) =>
-  s
-    .replace(/&amp;/g, '&')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&deg;?/g, '°')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
 const out = {};
 for (const t of CURATED) {
-  const html = await (await fetch(esaUrls(t.esaId).page, { headers: UA })).text();
-  const wwt = /ShowImage\.aspx\?([^"]+)/.exec(html);
-  if (!wwt) {
+  const urls = esaUrls(t.esaId);
+  const html = await (await fetch(urls.page, { headers: UA })).text();
+  const reg = parseRegistration(html);
+  if (!reg) {
     console.log(`${t.id}: no registration on ${t.esaId} — skipped`);
     continue;
   }
-  const q = new URLSearchParams(decode(wwt[1]));
-  const credit = /<div class="credit">([\s\S]*?)<\/div>/.exec(html);
-  const fov = /Field of view:<\/th><td>([^<]*)/.exec(html);
-  const orient = /Orientation:<\/th><td>([^<]*)/.exec(html);
-  const title = /<title>([^<|]*)/.exec(html);
-
-  const img = Buffer.from(await (await fetch(esaUrls(t.esaId).screen, { headers: UA })).arrayBuffer());
-  const size = jpegSize(img);
-
-  const rotationWWT = Number(q.get('rotation'));
-  let pa = rotationWWT - 180;
-  pa = ((pa + 540) % 360) - 180;
-  const reg = {
-    ra: Number(q.get('ra')),
-    dec: Number(q.get('dec')),
-    refX: Number(q.get('x')),
-    refY: Number(q.get('y')),
-    arcsecPerPx: Number(q.get('scale')),
-    rotationDeg: +pa.toFixed(3),
-    width: size && size.width,
-    height: size && size.height,
-    fovText: fov ? decode(fov[1]) : null,
-    orientationText: orient ? decode(orient[1]) : null,
-    esaTitle: title ? decode(title[1]) : null,
-    credit: credit ? decode(credit[1]).replace(/^Credit:\s*/i, '') : 'NASA, ESA',
-  };
+  const size = jpegSize(Buffer.from(await (await fetch(urls.screen, { headers: UA })).arrayBuffer()));
+  Object.assign(reg, size);
   out[t.id] = reg;
   const fovDeg = ((Math.max(reg.width, reg.height) * reg.arcsecPerPx) / 3600).toFixed(3);
-  console.log(`${t.id.padEnd(10)} ${t.esaId}  ${reg.width}x${reg.height}  ${reg.arcsecPerPx.toFixed(4)}"/px  fov ${fovDeg}°  PA ${reg.rotationDeg}°  (${reg.orientationText})`);
+  console.log(`${t.id.padEnd(11)} ${t.esaId.padEnd(10)} ${reg.width}x${reg.height}  fov ${fovDeg}°  PA ${reg.rotationDeg}°  | ${reg.esaTitle}`);
   await sleep(500);
 }
 

@@ -7,3 +7,4 @@ dist/
 # Space-Track data: kept local until redistribution is confirmed (docs/FINDINGS.md)
 data/private/
 src/missions/hubble/*.local.json
+data/cache/

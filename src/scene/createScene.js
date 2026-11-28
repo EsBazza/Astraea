@@ -46,9 +46,14 @@ export async function createScene(container) {
   controls.dampingFactor = 0.08;
   controls.enabled = false;
 
-  const earthTexture = await new THREE.TextureLoader().loadAsync('/textures/earth.jpg');
+  const texLoader = new THREE.TextureLoader();
+  const [earthTexture, lightsTexture] = await Promise.all([
+    texLoader.loadAsync('/textures/earth.jpg'),
+    texLoader.loadAsync('/textures/earth_lights.png').catch(() => null), // optional
+  ]);
   earthTexture.colorSpace = THREE.SRGBColorSpace;
   earthTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  if (lightsTexture) lightsTexture.colorSpace = THREE.SRGBColorSpace;
 
   /** Per-preset world (Earth/sky/lights are scale-dependent). */
   const worlds = new Map();
@@ -56,7 +61,7 @@ export async function createScene(container) {
     if (!worlds.has(presetName)) {
       const preset = PRESETS[presetName];
       const root = new THREE.Group();
-      const earth = createEarth(preset.kmPerUnit, earthTexture);
+      const earth = createEarth(preset.kmPerUnit, earthTexture, lightsTexture);
       const earthLabel = label('Earth', 'label-earth');
       earthLabel.position.set(0, earth.radius * 1.25, 0);
       earth.group.add(earthLabel);
@@ -202,8 +207,16 @@ export async function createScene(container) {
    */
   function addSkyStages(poses, layers) {
     const image = layers.find((l) => l.kind === 'image');
-    if (!image) return poses;
     const survey = layers.find((l) => l.kind === 'survey');
+    if (!image && !survey) return poses;
+    if (!image) {
+      // Survey only (e.g. an archive observation): zoom to the instrument field, north up.
+      const north = j2000ToThree(skyPatchBasis(survey.ra, survey.dec, 0).up);
+      const surveyFov = (survey.width * survey.arcsecPerPx) / 3600;
+      const wide = { ...poses.pov, fov: surveyFov * 0.7, up: north.clone() };
+      const pov = { ...poses.pov, fov: poses.pov.fov * 1.5, up: north.clone() };
+      return { ...poses, wide, pov };
+    }
     const aspect = camera.aspect || 1.6;
     const wDeg = (image.width * image.arcsecPerPx) / 3600;
     const hDeg = (image.height * image.arcsecPerPx) / 3600;
@@ -247,6 +260,10 @@ export async function createScene(container) {
     earth.setGmst(gmstRad(obs.timestamp));
     const sunDir = sunMoon.update(obs.extras.sun, obs.extras.moon);
     if (sunDir) earth.setSunDir(sunDir);
+    earth.setPhotoOccluder(
+      obs.extras.moon ? j2000ToThree(obs.extras.moon).multiplyScalar(1 / preset.kmPerUnit) : null,
+      1737.4 / preset.kmPerUnit, // the shader feathers 7% beyond the limb
+    );
     sky.setSun(sunDir);
 
     // Satellite

@@ -9,15 +9,27 @@ import { cached, upstream, query, sendJson, sendError, UpstreamError } from './_
 const INVOKE = 'https://mast.stsci.edu/api/v0/invoke';
 const DAY = 24 * 3600 * 1000;
 
-async function invoke(request) {
+async function invoke(request, timeoutMs = 45000) {
   const body = new URLSearchParams({ request: JSON.stringify(request) });
   const res = await upstream(INVOKE, {
     method: 'POST',
     body,
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    timeoutMs: 45000,
+    timeoutMs,
   });
   return res.json();
+}
+
+/** Science image rows only: drop combined mosaics, detection images and calibrations. */
+function scienceRows(rows) {
+  return rows.filter(
+    (r) =>
+      Number.isFinite(r.t_min) &&
+      !String(r.obs_id).startsWith('hst_skycell') &&
+      r.filters &&
+      !['detection', 'BLANK'].includes(r.filters) &&
+      !['DARK', 'BIAS', 'FLAT'].includes(r.target_name),
+  );
 }
 
 function num(q, key, { min = -Infinity, max = Infinity, optional = false } = {}) {
@@ -79,9 +91,7 @@ export default async function handler(req, res) {
           (r) => Number.isFinite(r.t_min) && !String(r.obs_id).startsWith('hst_skycell'),
         );
         // Prefer real exposures (with filter names) over combined "detection" products.
-        const real = rows.filter(
-          (r) => r.filters && !['detection', 'BLANK'].includes(r.filters) && !['DARK', 'BIAS', 'FLAT'].includes(r.target_name),
-        );
+        const real = scienceRows(rows);
         const pool = real.length ? real : rows;
         pool.sort((a, b) => a.t_min - b.t_min);
         const e = pool[0];
@@ -100,7 +110,53 @@ export default async function handler(req, res) {
       return sendJson(res, 200, result, 86400);
     }
 
-    throw new UpstreamError('Unknown op (expected lookup or observations)', 400);
+    // Archive mode: recent science images of a field (newest first).
+    //   GET /api/mast?op=list&ra=..&dec=..[&radius=0.05]
+    if (op === 'list') {
+      const ra = num(q, 'ra', { min: 0, max: 360 });
+      const dec = num(q, 'dec', { min: -90, max: 90 });
+      const radius = num(q, 'radius', { min: 0.001, max: 0.5, optional: true }) ?? 0.05;
+      const key = `mast:list:${ra.toFixed(4)}:${dec.toFixed(4)}:${radius}`;
+      const result = await cached(key, 7 * DAY, async () => {
+        const json = await invoke(
+          {
+            service: 'Mast.Caom.Filtered.Position',
+            format: 'json',
+            params: {
+              columns: 'obs_id,target_name,s_ra,s_dec,t_min,t_exptime,instrument_name,filters,proposal_id',
+              filters: [
+                { paramName: 'obs_collection', values: ['HST'] },
+                { paramName: 'dataproduct_type', values: ['image'] },
+                { paramName: 'intentType', values: ['science'] },
+              ],
+              position: `${ra}, ${dec}, ${radius}`,
+            },
+            pagesize: 2000,
+            page: 1,
+          },
+          120000,
+        );
+        const rows = scienceRows(json.data || []).sort((a, b) => b.t_min - a.t_min);
+        const value = {
+          total: rows.length,
+          observations: rows.slice(0, 80).map((r) => ({
+            obs_id: r.obs_id,
+            target_name: r.target_name,
+            s_ra: r.s_ra,
+            s_dec: r.s_dec,
+            t_min: r.t_min,
+            t_exptime: r.t_exptime,
+            instrument_name: r.instrument_name,
+            filters: r.filters,
+            proposal_id: r.proposal_id,
+          })),
+        };
+        return { value, size: JSON.stringify(value).length };
+      });
+      return sendJson(res, 200, result, 86400);
+    }
+
+    throw new UpstreamError('Unknown op (expected lookup, observations or list)', 400);
   } catch (err) {
     return sendError(res, err);
   }

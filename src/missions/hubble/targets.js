@@ -25,6 +25,15 @@ export const CURATED = [
   { id: 'tarantula', title: 'Tarantula Nebula', esaId: 'heic1206a', resolveName: '30 Doradus', years: [2009, 2011] },
   { id: 'm82', title: 'Starburst Galaxy M82', esaId: 'heic0604a', resolveName: 'M82', years: [2006, 2006] },
   { id: 'andromeda', title: 'Andromeda Galaxy panorama', esaId: 'heic1502a', resolveName: 'M31', years: [2010, 2013] },
+  // v2 additions (kept only if their ESA page has registration and the title matches)
+  { id: 'pillarsvis', title: 'Pillars of Creation (visible)', esaId: 'heic1501a', resolveName: 'M16', years: [2014, 2014] },
+  { id: 'carina', title: 'Star birth in the Carina Nebula', esaId: 'heic0707a', resolveName: 'NGC 3372', years: [2005, 2006] },
+  { id: 'cone', title: 'Cone Nebula', esaId: 'heic0206c', resolveName: 'Cone Nebula', years: [2002, 2002] },
+  { id: 'ngc602', title: 'NGC 602 in the Small Magellanic Cloud', esaId: 'heic0702a', resolveName: 'NGC 602', years: [2004, 2004] },
+  { id: 'tapestry', title: 'Tapestry of Blazing Starbirth', esaId: 'heic2007a', resolveName: 'NGC 2014', years: [2017, 2020] },
+  { id: 'triangulum', title: 'Triangulum Galaxy panorama', esaId: 'heic1901a', resolveName: 'M33', years: [2017, 2018] },
+  { id: 'lagoon28', title: 'Lagoon Nebula (28th anniversary)', esaId: 'heic1808a', resolveName: 'M8', years: [2018, 2018] },
+  { id: 'tarantulaclose', title: 'Close-up of the Tarantula', esaId: 'heic1105a', resolveName: '30 Doradus', years: [2009, 2011] },
 ];
 
 import { REGISTRATION } from './registration.js';
@@ -39,12 +48,6 @@ export const TARGETS = CURATED.filter((t) => REGISTRATION[t.id]).map((t) => ({
   ...REGISTRATION[t.id],
 }));
 
-export function esaUrls(esaId) {
-  const cdn = 'https://cdn.esahubble.org/archives/images';
-  return {
-    thumb: `${cdn}/thumb300y/${esaId}.jpg`,
-    screen: `${cdn}/screen/${esaId}.jpg`, // 1280 px; the registration refers to this rendition
-    large: `${cdn}/large/${esaId}.jpg`,
-    page: `https://esahubble.org/images/${esaId}/`,
-  };
-}
+// Same helper the server uses (api/_esa.js). The registration refers to the
+// 1280 px "screen" rendition.
+export { esaUrls } from '../../../api/_esa.js';

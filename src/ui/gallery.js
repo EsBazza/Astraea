@@ -1,4 +1,5 @@
 /** Thumbnail gallery + date controls. */
+import { looksBlank } from '../data/imageCheck.js';
 
 export function renderSkeleton(el, n = 12) {
   el.replaceChildren(
@@ -44,17 +45,28 @@ export function renderGallery(el, photos, { selectedId, onSelect }) {
       b.title = p.title;
       if (p.id === selectedId) b.setAttribute('aria-current', 'true');
 
-      const img = document.createElement('img');
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      img.alt = '';
-      img.src = p.thumbUrl;
-      img.addEventListener('error', () => {
+      const fallback = () => {
         const f = document.createElement('div');
         f.className = 'thumb-fallback';
         f.textContent = 'No preview';
-        img.replaceWith(f);
-      });
+        return f;
+      };
+      let img;
+      if (p.thumbUrl) {
+        img = document.createElement('img');
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.alt = '';
+        if (p.thumbMayBeBlank) {
+          // sources that answer with a blank placeholder instead of an error
+          img.crossOrigin = 'anonymous';
+          img.addEventListener('load', () => looksBlank(img) && img.replaceWith(fallback()));
+        }
+        img.src = p.thumbUrl;
+        img.addEventListener('error', () => img.replaceWith(fallback()));
+      } else {
+        img = fallback();
+      }
 
       const cap = document.createElement('div');
       cap.className = 'cap';
@@ -76,6 +88,77 @@ export function markSelected(el, id) {
     if (b.dataset.id === id) b.setAttribute('aria-current', 'true');
     else b.removeAttribute('aria-current');
   }
+}
+
+/**
+ * Search box for missions whose query is free text.
+ * @param {HTMLElement} el
+ * @param {{ placeholder?: string, emptyLabel?: string }} cfg
+ * @param {string} value
+ * @param {(q: string) => void} onSubmit
+ */
+export function renderSearchControls(el, cfg, value, onSubmit) {
+  const form = document.createElement('form');
+  form.className = 'date-row';
+  form.setAttribute('role', 'search');
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.className = 'search-input';
+  input.placeholder = cfg.placeholder || 'Search…';
+  input.value = value || '';
+  input.setAttribute('aria-label', cfg.placeholder || 'Search');
+  input.maxLength = 60;
+  const go = document.createElement('button');
+  go.type = 'submit';
+  go.className = 'btn';
+  go.textContent = 'Search';
+  form.append(input, go);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    onSubmit(input.value.trim());
+  });
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  hint.textContent = value ? '' : cfg.emptyLabel || '';
+  if (value && !cfg.requireQuery) {
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'linkish';
+    clear.textContent = `← ${cfg.emptyLabel || 'Back'}`;
+    clear.addEventListener('click', () => onSubmit(''));
+    hint.append(clear);
+  }
+  el.replaceChildren(form, hint);
+}
+
+/**
+ * A row of "notable" chips (e.g. Moon transits) above the gallery.
+ * @param {HTMLElement} el
+ * @param {{label:string, detail:string}[]} items
+ * @param {(item: object) => void} onPick
+ */
+export function renderNotable(el, items, onPick) {
+  el.replaceChildren();
+  if (!items.length) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  const head = document.createElement('div');
+  head.className = 'notable-head';
+  head.textContent = `Moon crossings (${items.length})`;
+  const row = document.createElement('div');
+  row.className = 'notable-row';
+  for (const it of items) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = it.label;
+    b.title = it.detail;
+    b.addEventListener('click', () => onPick(it));
+    row.append(b);
+  }
+  el.append(head, row);
 }
 
 /**

@@ -76,6 +76,34 @@ a { color: var(--accent); }
   background: var(--panel-2);
 }
 .hint { color: var(--faint); font-size: 12px; margin: 6px 0 0; }
+.search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--panel-2);
+}
+.search-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-size: 12px; }
+.missions { grid-template-columns: repeat(3, 1fr); }
+.mission-tab { padding: 9px 10px; }
+
+.notable { padding: 0 16px 10px; }
+.notable-head { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.notable-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.chip {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--panel-2);
+  font-size: 12px;
+  font-family: var(--mono);
+  cursor: pointer;
+}
+.chip:hover { border-color: var(--amber); color: var(--amber); }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .gallery {
   flex: 1;
@@ -84,6 +112,7 @@ a { color: var(--accent); }
   padding: 4px 16px 16px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-auto-rows: max-content; /* tiles hide overflow, so rows would otherwise shrink to fit */
   gap: 8px;
   align-content: start;
 }

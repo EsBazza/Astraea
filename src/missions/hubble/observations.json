@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-28T09:58:04.643Z",
+ "generated": "2026-11-28T10:29:12.548Z",
  "source": "MAST Mast.Caom.Filtered.Position",
  "radiusDeg": 0.1,
  "observations": {
@@ -152,6 +152,78 @@
    "target_name": "M31-B09-F16-UVIS",
    "t_min": 55389.6935565,
    "t_max": 55389.71567444,
+   "instrument_name": "WFC3/UVIS",
+   "filters": "F336W",
+   "inWindow": true
+  },
+  "pillarsvis": {
+   "obs_id": "hst_13926_01_wfc3_ir_f110w_ick901",
+   "target_name": "LBN67-IR",
+   "t_min": 56901.99481522,
+   "t_max": 56902.01692078,
+   "instrument_name": "WFC3/IR",
+   "filters": "F110W",
+   "inWindow": true
+  },
+  "carina": {
+   "obs_id": "j9al02owq",
+   "target_name": "ANY",
+   "t_min": 53512.71859085648,
+   "t_max": 53512.718606712966,
+   "instrument_name": "ACS/HRC",
+   "filters": "F550M",
+   "inWindow": true
+  },
+  "cone": {
+   "obs_id": "j8cw06040",
+   "target_name": "CONE-NEBULA",
+   "t_min": 52366.230447256945,
+   "t_max": 52366.368595405096,
+   "instrument_name": "ACS/WFC",
+   "filters": "F814W",
+   "inWindow": true
+  },
+  "ngc602": {
+   "obs_id": "j92f05020",
+   "target_name": "NGC602",
+   "t_min": 53200.00981087963,
+   "t_max": 53200.11488232639,
+   "instrument_name": "ACS/WFC",
+   "filters": "F555W",
+   "inWindow": true
+  },
+  "tapestry": {
+   "obs_id": "hst_15986_02_wfc3_uvis_f475w_ie6d02",
+   "target_name": "NGC-2020",
+   "t_min": 58849.16441553,
+   "t_max": 58849.25310754,
+   "instrument_name": "WFC3/UVIS",
+   "filters": "F475W",
+   "inWindow": true
+  },
+  "triangulum": {
+   "obs_id": "hst_14610_32_wfc3_uvis_f336w_idb632",
+   "target_name": "M33-B02-F14-UVIS",
+   "t_min": 57805.3601129,
+   "t_max": 57805.38230047,
+   "instrument_name": "WFC3/UVIS",
+   "filters": "F336W",
+   "inWindow": true
+  },
+  "lagoon28": {
+   "obs_id": "idry11020",
+   "target_name": "M8",
+   "t_min": 58161.75472986111,
+   "t_max": 58161.89345633102,
+   "instrument_name": "WFC3/UVIS",
+   "filters": "F502N",
+   "inWindow": true
+  },
+  "tarantulaclose": {
+   "obs_id": "hst_11360_d1_wfc3_uvis_f336w_ib6wd1",
+   "target_name": "30-DOR",
+   "t_min": 55124.17759048,
+   "t_max": 55124.23955805,
    "instrument_name": "WFC3/UVIS",
    "filters": "F336W",
    "inWindow": true
