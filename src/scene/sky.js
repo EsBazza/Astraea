@@ -60,11 +60,14 @@ void main() {
 }`;
 const patchFS = `#include <common>
 #include <logdepthbuf_pars_fragment>
-uniform sampler2D map; uniform float opacity; uniform float feather;
+uniform sampler2D map; uniform float opacity; uniform float feather; uniform float keyWhite;
 varying vec2 vUv;
 void main() {
   #include <logdepthbuf_fragment>
   vec4 c = texture2D(map, vUv);
+  // archive previews paint "no data" pure white
+  // (JPEG softens the edge, so accept near-white with little colour)
+  if (keyWhite > 0.0 && min(c.r, min(c.g, c.b)) > 0.86 && max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)) < 0.08) discard;
   float e = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
   float a = feather > 0.0 ? smoothstep(0.0, feather, e) : 1.0;
   gl_FragColor = vec4(c.rgb, a * opacity);
@@ -270,7 +273,12 @@ export async function createSky(radius) {
       return Promise.all(
         layers.map(async (layer, i) => {
           const mat = new THREE.ShaderMaterial({
-            uniforms: { map: { value: null }, opacity: { value: 0 }, feather: { value: layer.feather ?? 0.02 } },
+            uniforms: {
+              map: { value: null },
+              opacity: { value: 0 },
+              feather: { value: layer.feather ?? 0.02 },
+              keyWhite: { value: layer.keyWhite ? 1 : 0 },
+            },
             vertexShader: patchVS,
             fragmentShader: patchFS,
             transparent: true,

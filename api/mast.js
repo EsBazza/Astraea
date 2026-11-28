@@ -110,53 +110,7 @@ export default async function handler(req, res) {
       return sendJson(res, 200, result, 86400);
     }
 
-    // Archive mode: recent science images of a field (newest first).
-    //   GET /api/mast?op=list&ra=..&dec=..[&radius=0.05]
-    if (op === 'list') {
-      const ra = num(q, 'ra', { min: 0, max: 360 });
-      const dec = num(q, 'dec', { min: -90, max: 90 });
-      const radius = num(q, 'radius', { min: 0.001, max: 0.5, optional: true }) ?? 0.05;
-      const key = `mast:list:${ra.toFixed(4)}:${dec.toFixed(4)}:${radius}`;
-      const result = await cached(key, 7 * DAY, async () => {
-        const json = await invoke(
-          {
-            service: 'Mast.Caom.Filtered.Position',
-            format: 'json',
-            params: {
-              columns: 'obs_id,target_name,s_ra,s_dec,t_min,t_exptime,instrument_name,filters,proposal_id',
-              filters: [
-                { paramName: 'obs_collection', values: ['HST'] },
-                { paramName: 'dataproduct_type', values: ['image'] },
-                { paramName: 'intentType', values: ['science'] },
-              ],
-              position: `${ra}, ${dec}, ${radius}`,
-            },
-            pagesize: 2000,
-            page: 1,
-          },
-          120000,
-        );
-        const rows = scienceRows(json.data || []).sort((a, b) => b.t_min - a.t_min);
-        const value = {
-          total: rows.length,
-          observations: rows.slice(0, 80).map((r) => ({
-            obs_id: r.obs_id,
-            target_name: r.target_name,
-            s_ra: r.s_ra,
-            s_dec: r.s_dec,
-            t_min: r.t_min,
-            t_exptime: r.t_exptime,
-            instrument_name: r.instrument_name,
-            filters: r.filters,
-            proposal_id: r.proposal_id,
-          })),
-        };
-        return { value, size: JSON.stringify(value).length };
-      });
-      return sendJson(res, 200, result, 86400);
-    }
-
-    throw new UpstreamError('Unknown op (expected lookup, observations or list)', 400);
+    throw new UpstreamError('Unknown op (expected lookup or observations)', 400);
   } catch (err) {
     return sendError(res, err);
   }

@@ -1,5 +1,4 @@
 /** Thumbnail gallery + date controls. */
-import { looksBlank } from '../data/imageCheck.js';
 
 export function renderSkeleton(el, n = 12) {
   el.replaceChildren(
@@ -57,11 +56,6 @@ export function renderGallery(el, photos, { selectedId, onSelect, onHover }) {
         img.loading = 'lazy';
         img.decoding = 'async';
         img.alt = '';
-        if (p.thumbMayBeBlank) {
-          // sources that answer with a blank placeholder instead of an error
-          img.crossOrigin = 'anonymous';
-          img.addEventListener('load', () => looksBlank(img) && img.replaceWith(fallback()));
-        }
         img.src = p.thumbUrl;
         img.addEventListener('error', () => img.replaceWith(fallback()));
       } else {
