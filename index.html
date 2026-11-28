@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#05070d" />
+    <meta name="description" content="Pick a NASA photo and watch a 3D replay of how it was taken: the spacecraft at its real position, what it was pointing at, then the real image." />
+    <title>Mission Replay</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="panel" aria-label="Photo picker">
+        <header class="brand">
+          <h1>Mission Replay</h1>
+          <p>Pick a NASA photo and watch how it was taken.</p>
+        </header>
+        <div id="mission-picker" class="missions" role="tablist" aria-label="Mission"></div>
+        <div id="gallery-controls" class="gallery-controls"></div>
+        <div id="gallery" class="gallery" aria-live="polite"></div>
+        <details class="credits">
+          <summary>Data &amp; credits</summary>
+          <ul>
+            <li>Earth photos: NASA EPIC team, DSCOVR (epic.gsfc.nasa.gov)</li>
+            <li>Hubble pictures: NASA Image and Video Library, NASA/ESA/STScI</li>
+            <li>Hubble observation records: MAST, Space Telescope Science Institute</li>
+            <li>Hubble orbit: CelesTrak (NORAD 20580), propagated with satellite.js</li>
+            <li>Spacecraft models: NASA 3D Resources</li>
+            <li>Earth texture: NASA Blue Marble, via the three.js examples (MIT)</li>
+            <li>Stars &amp; constellation lines: d3-celestial by Olaf Frohn (BSD-3-Clause), from the Hipparcos catalog. <a href="/data/LICENSE-d3-celestial.txt" target="_blank" rel="noopener">License</a></li>
+          </ul>
+          <p class="fine">Not an official NASA product. Distances are true; spacecraft are drawn enlarged.</p>
+        </details>
+      </aside>
+
+      <main class="stage" id="stage">
+        <div id="viewport" class="viewport" aria-label="3D replay" role="img"></div>
+
+        <div id="hud" class="hud" hidden>
+          <div class="hud-title" id="hud-title"></div>
+          <div class="hud-sub" id="hud-sub"></div>
+          <div class="hud-notes" id="hud-notes"></div>
+        </div>
+
+        <div class="toolbar" id="toolbar" hidden>
+          <button type="button" id="btn-replay" class="btn">Replay</button>
+          <button type="button" id="btn-skip" class="btn">Skip to photo</button>
+          <button type="button" id="btn-explore" class="btn">Explore 3D</button>
+          <label class="toggle"><input type="checkbox" id="chk-constellations" checked /> Constellations</label>
+        </div>
+
+        <div id="timeline" class="timeline" hidden>
+          <label for="timeline-range" id="timeline-label">Through the day</label>
+          <input type="range" id="timeline-range" min="0" max="0" step="1" value="0" />
+          <output id="timeline-out" for="timeline-range"></output>
+        </div>
+
+        <div id="overlay" class="overlay" hidden></div>
+        <div id="debug" class="debug" hidden></div>
+
+        <div id="empty" class="empty">
+          <div class="empty-inner">
+            <h2>Choose a photo</h2>
+            <p>Each replay places the spacecraft where it really was, aims it the way it really pointed, and ends on the real picture.</p>
+          </div>
+        </div>
+
+        <div id="loading" class="loading" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <span id="loading-text">Loading…</span>
+        </div>
+
+        <div id="error" class="error-banner" role="alert" hidden></div>
+      </main>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
