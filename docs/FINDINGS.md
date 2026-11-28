@@ -155,6 +155,23 @@ No chosen source needs a key. `.env.example` keeps `NASA_API_KEY` only for an op
   - Example: the Bubble Nebula (heic1608a) gave 2015-11-22, with an exact Space-Track orbit, about 21 s end to end.
 - `/api/hst-tle` serves the nearest element set from the local Space-Track history (within 3 days). It answers 404 wherever the git-ignored history file is absent, and `.vercelignore` keeps `data/` out of any upload.
 
+### Planets
+- **Positions:** astronomy-engine gives topocentric J2000 RA/Dec, distance, illumination (phase, magnitude), IAU spin axes (`RotationAxis`; pole RA is in **hours**) and Jupiter's Galilean moons (jovicentric J2000 AU).
+  - Moons are evaluated at the light-time-corrected time.
+  - Tests check that the solar P angle stays within ±26.3° over a year, that apparent diameters fall in known ranges, and that the moons stay within 27 Jupiter radii.
+- **Sun:** Helioviewer `takeScreenshot` (`display=true`) returns a PNG of SDO/AIA 171 Å for any date in about 5 s, CORS-enabled, centred on the Sun at the requested arcsec/px with solar north up.
+  - It is rotated onto the sky by the position angle of the Sun's axis.
+  - It is drawn additively so its black background doesn't hide the sky; the star survey is omitted behind it.
+- **Textures:** Solar System Scope 2k textures (CC BY 4.0). The ring texture is a 2048×125 RGBA strip mapped radially.
+  - The rings need brightening, and depth writing with alpha cut-out; otherwise the survey layer drawn behind paints over them.
+- **Moon (3D):** must use a Lambert material, because the scene's environment map (for the spacecraft models) filled in its night side. The near side faces Earth; libration is ignored.
+- Planet surfaces are maps, not photographs from that moment, and the UI says so.
+
+### Hubble Legacy Archive (archive tab)
+- The SIAP endpoint (`hla.stsci.edu/cgi-bin/hlaSIAP.cgi?pos=ra,dec&size=deg&imagetype=best`) answers in about 9 s with each image's dataset, start time (UTC), fitscut preview URL and WCS (crval, crpix, CD matrix, naxis).
+- fitscut accepts `zoom` to scale the whole image; 0.1 gives a 215 px thumbnail in about 2.5 s.
+- No-data areas are painted pure white. They always touch the image border, so a flood fill from the edges removes them without eating white nebula cores.
+
 ### Space-Track.org (historical Hubble TLEs)
 Read from space-track.org/documentation (2026-11-28). The full user agreement and the REST rules pages are behind login and were only partly readable.
 - **Rate limits:** "Limit API queries to less than 30 requests per 1 minute(s) and 300 requests per 1 hour(s)". The **gp_history** class is limited to **"1 / lifetime"** per object: "Once you download an object's history, you need to store it on your own servers; do not download it again." Accounts can be suspended for violations.

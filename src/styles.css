@@ -102,6 +102,8 @@ a:hover { text-decoration-color: var(--signal); }
   font-size: 13px;
 }
 .search-input::placeholder { color: var(--faint); font-family: var(--sans); }
+select.search-input { font-family: var(--sans); appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 14px) 50%, calc(100% - 10px) 50%; background-size: 4px 4px; background-repeat: no-repeat; padding-right: 26px; }
+input[type='datetime-local'].search-input { color-scheme: dark; }
 .linkish { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; font-size: 12px; }
 .linkish:hover { color: var(--text); }
 
@@ -226,6 +228,8 @@ a:hover { text-decoration-color: var(--signal); }
 .label-target { color: var(--signal); transform: translateY(-24px); }
 .label-centroid { color: var(--signal); transform: translateY(14px); }
 .label-sun { color: #f6d58e; }
+.label-body { color: #f6d58e; transform: translateY(-12px); }
+.label-moonlet { color: var(--muted); transform: translateY(-10px); font-size: 9.5px; }
 
 /* Readout, top-left: plain text over the scene */
 .hud {

@@ -3,7 +3,7 @@
 // The group follows the camera so parallax never shows.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { j2000ToThree, radecToDir, skyPatchBasis } from '../math/frames.js';
+import { j2000ToThree, radecToDir, skyPatchBasis, DEG } from '../math/frames.js';
 import { keyBorderWhite } from '../data/noData.js';
 
 const ARCSEC = Math.PI / 648000;
@@ -249,6 +249,93 @@ export async function createSky(radius) {
 
   let imageOpacity = 1; // debug: see the survey through the picture
 
+  // Solar-system bodies "at infinity": each body system is scaled so it sits
+  // just inside the sky sphere with its true angular size and layout.
+  const bodyGroup = new THREE.Group();
+  group.add(bodyGroup);
+  const markerGroup = new THREE.Group();
+  group.add(markerGroup);
+
+  function clearGroup(g) {
+    for (const o of [...g.children]) {
+      g.remove(o);
+      o.traverse((n) => {
+        if (n.isCSS2DObject) n.element.remove();
+        if (n.geometry) n.geometry.dispose();
+        if (n.material) {
+          const u = n.material.uniforms;
+          if (u && u.map && u.map.value) u.map.value.dispose();
+          n.material.dispose();
+        }
+      });
+    }
+  }
+
+  function litMaterial(color, light, map = null, transparent = false) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        map: { value: map },
+        hasMap: { value: map ? 1 : 0 },
+        color: { value: new THREE.Color(color) },
+        L: { value: light.clone() },
+        doubleSided: { value: transparent ? 1 : 0 },
+      },
+      vertexShader: `#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec3 vN; varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vN = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  #include <logdepthbuf_vertex>
+}`,
+      fragmentShader: `#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform sampler2D map; uniform float hasMap; uniform vec3 color; uniform vec3 L; uniform float doubleSided;
+varying vec3 vN; varying vec2 vUv;
+void main() {
+  #include <logdepthbuf_fragment>
+  vec4 base = hasMap > 0.0 ? texture2D(map, vUv) : vec4(color, 1.0);
+  float d = dot(normalize(vN), L);
+  // Rings: the texture is semi-transparent grey; real rings scatter about as
+  // much light as the planet even with the Sun low over them, so brighten.
+  float lit = doubleSided > 0.0 ? 1.3 + 0.5 * sqrt(abs(d)) : 0.03 + 1.05 * max(d, 0.0);
+  float a = doubleSided > 0.0 ? min(1.0, base.a * 1.5) : base.a;
+  if (a < 0.04) discard; // rings write depth, so gaps must be cut out
+  gl_FragColor = vec4(base.rgb * lit, a);
+  #include <colorspace_fragment>
+}`,
+      transparent,
+      side: transparent ? THREE.DoubleSide : THREE.FrontSide,
+      // depth is written even for the rings, so layers drawn later (the star
+      // survey behind) cannot paint over them
+      depthWrite: true,
+    });
+    return mat;
+  }
+
+  /**
+   * Orientation of a body from its pole (RA/Dec) and prime-meridian angle W:
+   * object +Y = pole, +X = prime meridian, longitude east toward -Z (matches
+   * SphereGeometry's equirectangular mapping).
+   */
+  function bodyQuaternion(pole, spinDeg) {
+    const P = radecToDir(pole.ra, pole.dec);
+    const zc = [0, 0, 1];
+    let Q = [zc[1] * P[2] - zc[2] * P[1], zc[2] * P[0] - zc[0] * P[2], zc[0] * P[1] - zc[1] * P[0]];
+    const qn = Math.hypot(...Q) || 1;
+    Q = Q.map((v) => v / qn); // ascending node of the body's equator
+    const PxQ = [P[1] * Q[2] - P[2] * Q[1], P[2] * Q[0] - P[0] * Q[2], P[0] * Q[1] - P[1] * Q[0]];
+    const w = spinDeg * DEG;
+    const PM = Q.map((q, i) => q * Math.cos(w) + PxQ[i] * Math.sin(w));
+    const X = j2000ToThree(PM).normalize();
+    const Y = j2000ToThree(P).normalize();
+    const Z = new THREE.Vector3().crossVectors(X, Y);
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+  }
+
+  const bodyLoader = new THREE.TextureLoader();
+
   function clearLayers() {
     for (const m of [...layerGroup.children]) {
       layerGroup.remove(m);
@@ -261,6 +348,70 @@ export async function createSky(radius) {
   return {
     group,
     radius,
+    /**
+     * Planets (and their moons/rings) at their true angular size and layout.
+     * Positions are observer-centric J2000 km; light direction J2000 (body → Sun).
+     */
+    setBodies(bodies = []) {
+      clearGroup(bodyGroup);
+      for (const b of bodies) {
+        const dist = Math.hypot(...b.centerKm);
+        const s = (radius * 0.96) / dist; // km -> scene units for this body system
+        const L = j2000ToThree(b.lightDirJ2000).normalize();
+        const sys = new THREE.Group();
+        sys.renderOrder = -6;
+
+        const planet = new THREE.Mesh(new THREE.SphereGeometry(b.radiusKm * s, 96, 48), litMaterial(0x888888, L));
+        planet.position.copy(j2000ToThree(b.centerKm).multiplyScalar(s));
+        planet.quaternion.copy(bodyQuaternion(b.pole, b.spinDeg));
+        planet.scale.set(1, 1 - (b.flattening || 0), 1);
+        bodyLoader.load(b.texture, (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          planet.material.uniforms.map.value = tex;
+          planet.material.uniforms.hasMap.value = 1;
+        });
+        sys.add(planet);
+
+        if (b.rings) {
+          const g = new THREE.RingGeometry(b.rings.innerKm * s, b.rings.outerKm * s, 192, 1);
+          // radial UVs so the ring strip texture maps from inner to outer edge
+          const pos = g.attributes.position;
+          const uv = g.attributes.uv;
+          for (let i = 0; i < pos.count; i++) {
+            const r = Math.hypot(pos.getX(i), pos.getY(i));
+            uv.setXY(i, (r - b.rings.innerKm * s) / ((b.rings.outerKm - b.rings.innerKm) * s), 0.5);
+          }
+          const ring = new THREE.Mesh(g, litMaterial(0xcccccc, L, null, true));
+          ring.rotation.x = -Math.PI / 2; // into the planet's equatorial plane
+          bodyLoader.load(b.rings.texture, (tex) => {
+            tex.colorSpace = THREE.SRGBColorSpace;
+            ring.material.uniforms.map.value = tex;
+            ring.material.uniforms.hasMap.value = 1;
+          });
+          planet.add(ring);
+        }
+
+        for (const m of b.moons || []) {
+          const moon = new THREE.Mesh(new THREE.SphereGeometry(m.radiusKm * s, 24, 12), litMaterial(0xbdb5a8, L));
+          moon.position.copy(j2000ToThree(m.centerKm).multiplyScalar(s));
+          const l = label(m.name, 'label-moonlet');
+          moon.add(l);
+          sys.add(moon);
+        }
+        bodyGroup.add(sys);
+      }
+    },
+    /** Small labelled dots for other bodies (context in wide views). */
+    setMarkers(markers = []) {
+      clearGroup(markerGroup);
+      for (const m of markers) {
+        const dot = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xf6d58e, sizeAttenuation: false, depthWrite: false }));
+        dot.scale.setScalar(0.004);
+        dot.position.copy(j2000ToThree(m.dirJ2000).normalize().multiplyScalar(radius * 0.97));
+        dot.add(label(m.label, 'label-body'));
+        markerGroup.add(dot);
+      }
+    },
     /**
      * Replace the sky image layers. Earlier layers draw underneath later ones.
      * @returns {Promise<void>} resolves when all textures have loaded (or failed)
@@ -281,6 +432,8 @@ export async function createSky(radius) {
             transparent: true,
             depthWrite: false,
             side: THREE.DoubleSide,
+            // black-background images (e.g. the Sun) add light instead of covering the sky
+            blending: layer.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
           });
           // later layers slightly closer, so they draw over earlier ones and over the stars
           const mesh = new THREE.Mesh(buildPatchGeometry(layer, radius * (0.99 - i * 0.002)), mat);
@@ -325,8 +478,8 @@ export async function createSky(radius) {
         if (m.userData.layer.kind === 'image' && m.material.uniforms.map.value) m.material.uniforms.opacity.value = k;
       }
     },
-    setSun(dirThree) {
-      if (!dirThree) {
+    setSun(dirThree, { glow = true } = {}) {
+      if (!dirThree || !glow) {
         sun.visible = false;
         return;
       }

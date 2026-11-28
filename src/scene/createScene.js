@@ -36,6 +36,7 @@ export async function createScene(container) {
   container.appendChild(labelRenderer.domElement);
 
   const scene = new THREE.Scene();
+  if (new URLSearchParams(location.search).has('debug')) window.__replay = { scene, THREE }; // dev inspection
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.35;
@@ -201,6 +202,18 @@ export async function createScene(container) {
     return { overview, chase, pov, up };
   }
 
+  /** Mission-defined zoom: [wide FOV, final FOV] in degrees, celestial north up. */
+  function addZoomStages(poses, obs) {
+    const [wideFov, finalFov] = obs.extras.zoomFovs;
+    const { ra, dec } = obs.pointing;
+    const north = ra === undefined ? poses.up.clone() : j2000ToThree(skyPatchBasis(ra, dec, 0).up);
+    const image = (obs.extras.skyLayers || []).find((l) => l.kind === 'image');
+    const up = image ? j2000ToThree(skyPatchBasis(image.ra, image.dec, image.rotationDeg).up) : north;
+    const wide = { ...poses.pov, fov: wideFov, up: up.clone() };
+    const pov = { ...poses.pov, fov: finalFov, up: up.clone() };
+    return { ...poses, wide, pov };
+  }
+
   /**
    * With registered sky layers, end on the picture: zoom in two stages (survey
    * patch, then the picture filling the frame), rolled to the picture's own up.
@@ -264,20 +277,23 @@ export async function createScene(container) {
       obs.extras.moon ? j2000ToThree(obs.extras.moon).multiplyScalar(1 / preset.kmPerUnit) : null,
       1737.4 / preset.kmPerUnit, // the shader feathers 2–15% beyond the limb
     );
-    sky.setSun(sunDir);
+    // the screen-sized glow would blanket a telescope view of the Sun itself
+    sky.setSun(sunDir, { glow: !obs.extras.hideSunGlow });
 
-    // Satellite
+    // Satellite (missions without a spacecraft, e.g. an observer on Earth, get an empty pivot)
+    const model = mission.model || { url: null, forward: [0, 0, 1], up: [0, 1, 0], none: true };
     const key = `${mission.id}:${obs.extras.scale}`;
     if (!satCache.has(key)) {
-      satCache.set(key, await createSatellite(mission.model, preset.modelSize, obs.extras.satelliteName));
+      satCache.set(key, await createSatellite(model, preset.modelSize, obs.extras.satelliteName));
     }
     const sat = satCache.get(key);
     const satPos = j2000ToThree(obs.satellitePosition).multiplyScalar(1 / preset.kmPerUnit);
-    const pointing = resolvePointing(obs, mission.model);
+    const pointing = resolvePointing(obs, model);
     sat.pivot.position.copy(satPos);
     sat.pivot.quaternion.copy(pointing.modelQuat);
     sat.setOpacity(1);
     sat.nameLabel.element.textContent = `${obs.extras.satelliteName}${sat.isPlaceholder ? ' (placeholder model)' : ''}`;
+    sat.nameLabel.visible = !model.none; // the observer is labelled by its surface marker
 
     // Per-observation objects (cached satellites are detached first, not disposed)
     for (const s of satCache.values()) {
@@ -310,26 +326,36 @@ export async function createScene(container) {
       c.traverse((o) => o.isCSS2DObject && o.element.remove());
     });
     const annotations = [visual.group];
-    if (obs.extras.centroid) {
-      const { lat, lon } = obs.extras.centroid;
-      const p = earth.localPoint(lat, lon, 1.004);
+    // Earth-fixed markers: the photo's centre, or the observer's location
+    const markers = [];
+    if (obs.extras.centroid) markers.push({ ...obs.extras.centroid, label: 'Photo center' });
+    if (obs.extras.surfaceMarker) markers.push(obs.extras.surfaceMarker);
+    for (const m of markers) {
+      const p = earth.localPoint(m.lat, m.lon, 1.004);
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(earth.radius * 0.035, earth.radius * 0.05, 40),
-        new THREE.MeshBasicMaterial({ color: 0xffb347, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0xf0a23b, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false }),
       );
       ring.position.copy(p);
       ring.lookAt(p.clone().multiplyScalar(2));
       ring.userData.marker = true;
       ring.renderOrder = 7;
-      const l = label('Photo center', 'label-centroid');
-      ring.add(l);
+      ring.add(label(m.label, 'label-centroid'));
       earth.fixed.add(ring);
       annotations.push(ring);
     }
 
     sky.setLayers(obs.extras.skyLayers || []);
+    sky.setBodies(obs.extras.skyBodies || []);
+    sky.setMarkers(obs.extras.skyMarkers || []);
     let poses = computePoses(satPos, pointing.dir, visual.lookTarget, preset, earth.radius, obs.extras.fovDeg);
-    if (obs.extras.skyLayers) poses = addSkyStages(poses, obs.extras.skyLayers);
+    if (obs.extras.zoomFovs) poses = addZoomStages(poses, obs);
+    else if (obs.extras.skyLayers) poses = addSkyStages(poses, obs.extras.skyLayers);
+    // keep the chase camera above the ground (observers stand on Earth)
+    const minR = earth.radius * 1.02;
+    if (poses.chase.position.length() < minR) {
+      poses.chase.position.add(satPos.clone().normalize().multiplyScalar(minR - poses.chase.position.length() + preset.modelSize));
+    }
     camera.up.copy(poses.up);
     controls.target.copy(poses.overview.target);
 
@@ -358,6 +384,23 @@ export async function createScene(container) {
     }
   }
 
+  // Telescope zoom: in the instrument view, the wheel (or pinch) changes the
+  // field of view within the mission's range.
+  let atPov = false;
+  const keepLabels = () => !!(current && current.obs.extras.keepLabels);
+  renderer.domElement.addEventListener(
+    'wheel',
+    (e) => {
+      const t = current && current.obs.extras.telescope;
+      if (!atPov || !t) return;
+      e.preventDefault();
+      const f = camera.fov * Math.exp(e.deltaY * 0.0015);
+      camera.fov = THREE.MathUtils.clamp(f, t.minFovDeg, t.maxFovDeg);
+      camera.updateProjectionMatrix();
+    },
+    { passive: false },
+  );
+
   function goTo(name) {
     if (!current) return;
     stopAnim();
@@ -365,9 +408,10 @@ export async function createScene(container) {
     applyPose(camera, pose);
     controls.target.copy(pose.target);
     current.sat.setOpacity(name === 'pov' ? 0 : 1);
-    setLabels(name !== 'pov');
+    setLabels(name !== 'pov' || keepLabels());
     setAnnotations(name !== 'pov');
     controls.enabled = name !== 'pov';
+    atPov = name === 'pov';
   }
 
   /** Overview -> chase -> POV. Resolves when the camera arrives. */
@@ -375,6 +419,7 @@ export async function createScene(container) {
     if (!current) return;
     stopAnim();
     controls.enabled = false;
+    atPov = false;
     setLabels(true);
     setAnnotations(true);
     const { overview, chase, wide, pov } = current.poses;
@@ -392,7 +437,7 @@ export async function createScene(container) {
         if (seg === fadeSeg) {
           sat.setOpacity(1 - THREE.MathUtils.smoothstep(t, 0.45, 0.85));
           if (t > 0.6 && labelsOn) {
-            setLabels(false);
+            if (!keepLabels()) setLabels(false);
             setAnnotations(false);
           }
         }
@@ -400,6 +445,7 @@ export async function createScene(container) {
     });
     await anim.promise;
     anim = null;
+    atPov = true;
   }
 
   // Render loop

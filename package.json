@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.1.1",
     "@fontsource/ibm-plex-sans": "^5.1.1",
+    "astronomy-engine": "^2.1.19",
     "gsap": "^3.12.5",
     "satellite.js": "^5.0.0",
     "three": "^0.170.0"

@@ -2,9 +2,10 @@
 import dscovr from './dscovr/index.js';
 import hubble from './hubble/index.js';
 import hubbleArchive from './hubble-archive/index.js';
+import planets from './planets/index.js';
 
 /** @type {import('./types.js').Mission[]} */
-export const MISSIONS = [dscovr, hubble, hubbleArchive];
+export const MISSIONS = [dscovr, hubble, hubbleArchive, planets];
 
 export function getMission(id) {
   return MISSIONS.find((m) => m.id === id) || MISSIONS[0];

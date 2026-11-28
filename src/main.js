@@ -11,6 +11,7 @@ import {
   renderMessage,
   renderDateControls,
   renderSearchControls,
+  renderObserverControls,
   markSelected,
   renderNotable,
 } from './ui/gallery.js';
@@ -106,6 +107,12 @@ function syncUrl() {
   p.set('mission', state.mission.id);
   if (state.query && state.query.date) p.set('date', state.query.date);
   if (state.query && state.query.q) p.set('q', state.query.q);
+  if (state.query && state.query.t) {
+    p.set('t', state.query.t);
+    p.set('lat', String(state.query.lat));
+    p.set('lon', String(state.query.lon));
+    p.set('place', state.query.place);
+  }
   if (state.photoId) p.set('photo', state.photoId);
   if (DEBUG) p.set('debug', '1');
   history.replaceState(null, '', `${location.pathname}?${p}`);
@@ -123,7 +130,9 @@ function updateHud(current) {
     n.textContent = text;
     els.hudNotes.append(n);
   };
-  note(`Spacecraft enlarged to ${Math.round(current.modelSizeKm).toLocaleString('en-US')} km. Everything else to scale.`);
+  if (state.mission.model) {
+    note(`Spacecraft enlarged to ${Math.round(current.modelSizeKm).toLocaleString('en-US')} km. Everything else to scale.`);
+  }
   if (current.sat.isPlaceholder) note('Model failed to load; showing a placeholder.', true);
   if (obs.approximate) note('Approximate: see details.', true); // full explanation is in the card
 }
@@ -138,7 +147,7 @@ function setMode(mode) {
 }
 
 // ---------- mission + gallery ----------
-async function selectMission(id, { date, photo, q } = {}) {
+async function selectMission(id, { date, photo, q, observer } = {}) {
   state.mission = getMission(id);
   state.photoId = null;
   state.token++;
@@ -177,6 +186,16 @@ async function selectMission(id, { date, photo, q } = {}) {
       const render = () =>
         renderSearchControls(els.controls, mission.query, state.query.q, (nq) => {
           state.query = { q: nq };
+          render();
+          loadPhotos();
+        });
+      render();
+    } else if (mission.query.type === 'observer') {
+      const fromUrl = observer && Number.isFinite(observer.lat) && Number.isFinite(observer.lon) && observer.t;
+      state.query = fromUrl ? observer : await mission.defaultQuery();
+      const render = () =>
+        renderObserverControls(els.controls, mission.places, state.query, (nq) => {
+          state.query = nq;
           render();
           loadPhotos();
         });
@@ -393,4 +412,11 @@ scenePromise.catch((err) => {
 });
 
 setMode('idle');
-selectMission(state.mission.id, { date: params.get('date'), photo: params.get('photo'), q: params.get('q') || '' });
+selectMission(state.mission.id, {
+  date: params.get('date'),
+  photo: params.get('photo'),
+  q: params.get('q') || '',
+  observer: params.get('t')
+    ? { t: params.get('t'), lat: Number(params.get('lat')), lon: Number(params.get('lon')), place: params.get('place') || 'Custom' }
+    : null,
+});

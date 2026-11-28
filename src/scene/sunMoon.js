@@ -19,10 +19,17 @@ export function createSunMoon(kmPerUnit) {
 
   const moon = new THREE.Mesh(
     new THREE.SphereGeometry(MOON_RADIUS_KM / kmPerUnit, 48, 24),
-    // The Moon's albedo is ~0.12 (darker than worn asphalt); next to sunlit
-    // Earth in EPIC photos it looks dark grey-brown.
-    new THREE.MeshStandardMaterial({ color: 0x4a443d, roughness: 1, metalness: 0, envMapIntensity: 0 }),
+    // The Moon's albedo is ~0.12; next to sunlit Earth (EPIC) it looks dark
+    // grey-brown, so the surface map is tinted down.
+    // Lambert: lit only by the Sun (the scene's environment map, meant for the
+    // spacecraft models, must not fill in the Moon's night side)
+    new THREE.MeshLambertMaterial({ color: 0x9a948c }),
   );
+  new THREE.TextureLoader().load('/textures/planets/moon.jpg', (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    moon.material.map = tex;
+    moon.material.needsUpdate = true;
+  });
   moon.visible = false;
   const moonLabel = label('Moon', 'label-moon');
   moon.add(moonLabel);
@@ -44,6 +51,9 @@ export function createSunMoon(kmPerUnit) {
       }
       if (moonKm) {
         moon.position.copy(j2000ToThree(moonKm).multiplyScalar(1 / kmPerUnit));
+        // tidally locked: the map's longitude 0 (+X) faces Earth (libration ignored)
+        moon.lookAt(0, 0, 0);
+        moon.rotateY(-Math.PI / 2);
         moon.visible = true;
         moonLabel.visible = true;
       } else {

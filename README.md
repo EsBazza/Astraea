@@ -6,7 +6,11 @@ Pick a NASA photo and watch a 3D replay of how it was taken. The app shows the s
   - The photo is projected onto the 3D globe, and the day slider becomes a real-cloud time-lapse.
   - Moon crossings are flagged.
 - **Hubble**: 25 curated ESA/Hubble pictures, or search all of them. Each zooms from a sky survey into the picture at its true place on the sky.
-- **Hubble archive**: type a target to list Hubble's real observations of it, then replay any one at its exact time and pointing.
+- **Hubble archive**: type a target to list Hubble Legacy Archive images of it, then replay any one at its exact time and pointing.
+- **Planets**: the Sun, Moon and planets through a telescope from any place and time.
+  - Positions, phases, sizes, spin axes, Saturn's rings and Jupiter's moons are computed for that moment.
+  - The Sun ends on the real SDO image nearest that time.
+  - Scroll to change magnification.
 
 See `PLAN.md` for the brief and `docs/FINDINGS.md` for everything verified about the data, frames and conventions.
 
@@ -57,4 +61,4 @@ The Space-Track history (`data/private/`) is downloaded once with `scripts/fetch
 
 ## Credits
 
-The NASA EPIC team (DSCOVR); ESA/Hubble & NASA pictures (CC BY 4.0, full credit shown per picture); DSS2 survey cutouts via CDS hips2fits; MAST at STScI; CelesTrak; NASA 3D Resources; NASA Blue Marble via the three.js examples; d3-celestial by Olaf Frohn (BSD-3-Clause, Hipparcos data). This is not an official NASA product.
+The NASA EPIC team (DSCOVR); ESA/Hubble & NASA pictures (CC BY 4.0, full credit shown per picture); the Hubble Legacy Archive; NASA/SDO via Helioviewer; Solar System Scope textures (CC BY 4.0); astronomy-engine (MIT); DSS2 survey cutouts via CDS hips2fits; MAST at STScI; CelesTrak; NASA 3D Resources; NASA Blue Marble via the three.js examples; d3-celestial by Olaf Frohn (BSD-3-Clause, Hipparcos data). This is not an official NASA product.

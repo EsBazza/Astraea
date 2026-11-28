@@ -146,6 +146,101 @@ export function renderSearchControls(el, cfg, value, onSubmit) {
 }
 
 /**
+ * Time and place controls for observing from Earth.
+ * @param {HTMLElement} el
+ * @param {Record<string, {name:string, lat:number, lon:number}>} places
+ * @param {{ t: string, lat: number, lon: number, place: string }} query
+ * @param {(q: object) => void} onChange
+ */
+export function renderObserverControls(el, places, query, onChange) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const toLocalInput = (iso) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const timeRow = document.createElement('div');
+  timeRow.className = 'field-row';
+  const time = document.createElement('input');
+  time.type = 'datetime-local';
+  time.className = 'search-input';
+  time.value = toLocalInput(query.t);
+  time.setAttribute('aria-label', 'Observing time (local)');
+  const now = document.createElement('button');
+  now.type = 'button';
+  now.className = 'btn';
+  now.textContent = 'Now';
+  timeRow.append(time, now);
+
+  const placeRow = document.createElement('div');
+  placeRow.className = 'field-row';
+  placeRow.style.marginTop = '6px';
+  const select = document.createElement('select');
+  select.className = 'search-input';
+  select.setAttribute('aria-label', 'Observing location');
+  const known = Object.values(places).some((p) => p.name === query.place);
+  for (const p of Object.values(places)) {
+    const o = document.createElement('option');
+    o.value = p.name;
+    o.textContent = p.name;
+    o.selected = p.name === query.place;
+    select.append(o);
+  }
+  if (!known) {
+    const o = document.createElement('option');
+    o.value = query.place;
+    o.textContent = query.place;
+    o.selected = true;
+    select.prepend(o);
+  }
+  const locate = document.createElement('button');
+  locate.type = 'button';
+  locate.className = 'btn';
+  locate.textContent = 'My location';
+  placeRow.append(select, locate);
+
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time';
+  hint.textContent = `${query.lat.toFixed(2)}°, ${query.lon.toFixed(2)}° · ${tz}`;
+
+  const emit = (patch) => onChange({ ...query, ...patch });
+  time.addEventListener('change', () => {
+    const d = new Date(time.value);
+    if (!Number.isNaN(d.getTime())) emit({ t: d.toISOString() });
+  });
+  now.addEventListener('click', () => {
+    const d = new Date();
+    d.setSeconds(0, 0);
+    emit({ t: d.toISOString() });
+  });
+  select.addEventListener('change', () => {
+    const p = Object.values(places).find((x) => x.name === select.value);
+    if (p) emit({ lat: p.lat, lon: p.lon, place: p.name });
+  });
+  locate.addEventListener('click', () => {
+    if (!navigator.geolocation) return;
+    locate.disabled = true;
+    locate.textContent = 'Locating';
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        emit({
+          lat: +pos.coords.latitude.toFixed(4),
+          lon: +pos.coords.longitude.toFixed(4),
+          place: 'My location',
+        }),
+      () => {
+        locate.disabled = false;
+        locate.textContent = 'Unavailable';
+      },
+      { timeout: 10000, maximumAge: 600000 },
+    );
+  });
+
+  el.replaceChildren(timeRow, placeRow, hint);
+}
+
+/**
  * A row of "notable" chips (e.g. Moon transits) above the gallery.
  * @param {HTMLElement} el
  * @param {{label:string, detail:string}[]} items

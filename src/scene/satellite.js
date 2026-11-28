@@ -54,6 +54,15 @@ async function loadRaw(url) {
  * @returns {Promise<{ pivot: THREE.Group, isPlaceholder: boolean, setOpacity(o:number):void }>}
  */
 export async function createSatellite(model, size, name) {
+  if (model.none) {
+    // no spacecraft (observer on the ground): an empty pivot keeps the scene code uniform
+    const pivot = new THREE.Group();
+    pivot.name = 'observer';
+    const nameLabel = label(name, 'label-sat');
+    nameLabel.visible = false;
+    pivot.add(nameLabel);
+    return { pivot, isPlaceholder: false, nameLabel, setOpacity() {} };
+  }
   let inner;
   let isPlaceholder = false;
   try {
