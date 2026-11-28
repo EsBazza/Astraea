@@ -89,6 +89,33 @@ Predicted sub-satellite longitude = RA(satellite) − GMST(t), compared with `ce
 ## 4. Keys
 No chosen source needs a key. `.env.example` keeps `NASA_API_KEY` only for an optional api.nasa.gov fallback. The proxy's real jobs are **MAST CORS** and **caching**.
 
-## 5. Still open
-- The GLB body-axis corrections (empirical, M3 and M5).
-- The texture sources and licenses: Blue Marble, and NASA SVS Deep Star Maps for the star field (both expected to be public domain; confirm when downloading).
+## 5. Learned while building (M1–M6)
+
+### EPIC pointing accuracy: measure it as seen from the spacecraft
+- During routine operations, the boresight is **0.002–0.018°** from the direction to the photo centroid. The in-app "Validate 5 dates" check gives 10/10 within 0.05° (2015-09, 2018, 2021, 2024, 2026).
+- At 1.4–1.56 million km, **0.01° of pointing moves the hit point about 1° across Earth's surface**. The surface error (median about 1.5°, up to about 5°) is therefore attitude noise magnified about 235×, not a convention error. Tests assert the pointing angle (< 0.05°) and only statistical bounds on the surface error.
+- **Commissioning outlier:** photos from 2015-06 carry a coarse attitude, 0.36° off-axis. That is more than Earth's 0.23–0.26° angular radius, so the boresight ray misses Earth. The app still renders it truthfully.
+- Visual check: the 3D view from the instrument (EPIC FOV 0.62°, north up) matches the real EPIC photo. Continents sit in the same places at the same size (2018-03-11 and 2024-01-19 checked).
+
+### Sun vector
+- A low-precision Sun formula (`src/math/astro.js`) is within about 0.21° of EPIC's `sun_j2000_position`. The difference is the current equinox versus J2000; it is used only for Hubble lighting.
+
+### Models
+- Both GLBs are **Draco-compressed** (`KHR_draco_mesh_compression`). The decoder ships in `public/draco/` (copied from three).
+- **DSCOVR:** the EPIC camera housing (`TrianaCamside`, centroid (−4, −166, 516)) points along model **+Z** and maps to body +X. Roll about the boresight is not verified; it does not affect the reveal because EPIC images are north-up.
+- **Hubble (A):** after the GLB root rotation (−90° about X), the aperture faces **+Y**. Radius profile along the tube: aft shroud r≈90, forward light shield r≈60.
+
+### Hubble
+- MAST cone searches on dense fields take **30–60 s, and some time out**. The 17 curated targets are pre-resolved by `scripts/resolve-hubble.mjs` into `src/missions/hubble/observations.json`; the live `/api/mast` proxy remains as the fallback.
+- MAST returns calibration frames (DARK/BIAS/FLAT, filter BLANK) unless queried with `intentType=science`. Combined products use filter `detection` and are skipped.
+- Each "observation time" is the **earliest HST science image of the field within the picture's data years**. A processed picture is a composite of many exposures, so this is the first of them, not an exact match.
+- Hubble's current altitude is about **468 km** (TLE epoch 2026-11-27); it has decayed from about 540 km.
+- For observations more than 14 days from the TLE epoch, the orbit position is illustrative. Altitude, inclination and time of day are right; the point along the orbit is the nearest one from which the target is clear of Earth (20° limb margin). The UI labels this as approximate.
+- 7 of the 17 Image Library items have no `~large` rendition; the app falls back to `~orig` (all under 1 MB).
+
+### Textures and star data
+- eoimages.gsfc.nasa.gov (Blue Marble) refused connections, and svs.gsfc.nasa.gov (Deep Star Maps) returned 403. The Earth texture is three.js's `earth_atmos_2048.jpg` (Blue Marble derived, MIT repo). Stars and constellation lines come from **d3-celestial** (BSD-3-Clause, from Hipparcos, mag ≤ 6), drawn as real points: 5,044 stars and 88 constellations. Its license is included and credited.
+
+## 6. Still open
+- DSCOVR model roll about the boresight (cosmetic).
+- Historical Hubble TLEs (space-track.org) for exact old orbit positions.

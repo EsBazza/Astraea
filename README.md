@@ -1,0 +1,51 @@
+# Mission Replay
+
+Pick a NASA photo and watch a 3D replay of how it was taken. The app shows the spacecraft at its real position, aimed the way it really pointed, with the real Sun, Moon and stars. The camera then flies into the instrument's point of view and cross-fades to the real image.
+
+- **DSCOVR / EPIC**: Earth from the L1 point, about 1.5 million km away. Every EPIC photo since 2015 is available, by date.
+- **Hubble**: 17 curated famous images, seen from low Earth orbit.
+
+See `PLAN.md` for the brief and `docs/FINDINGS.md` for everything verified about the data, frames and conventions.
+
+## Run
+
+```sh
+npm install
+npm run dev        # http://localhost:5173  (the /api functions run inside Vite)
+npm test           # frame math + regression tests against saved API samples
+npm run build      # static build in dist/
+```
+
+Useful URLs:
+- `?mission=dscovr&date=2024-01-19&photo=epic_1b_20240119002713`
+- `?mission=hubble&photo=pillars`
+- `&debug=1` adds the pointing validation readout, including "Validate 5 dates"
+
+No API key is needed. `.env.example` lists `NASA_API_KEY` only for an optional api.nasa.gov fallback.
+
+## Deploy (Vercel)
+
+`vercel.json` is included. `api/*.js` deploy as serverless functions and `dist/` as static files. Run `vercel` for a preview or `vercel --prod` for production.
+
+## How it fits together
+
+```
+api/                 Vercel functions (also mounted in Vite dev): EPIC list/images, MAST, TLE; allow-listed, cached
+src/missions/        one folder per mission, implementing listPhotos/getObservation (types.js)
+src/scene/           renders any Observation: Earth, sky, Sun/Moon, satellite, pointing, fly-in
+src/math/frames.js   the only J2000 -> Three.js conversion (+ tests)
+scripts/             resolve-hubble.mjs: pre-resolves Hubble observation records from MAST
+```
+
+To add a mission, add a folder under `src/missions/` and one line in `src/missions/index.js`. The scene code does not change.
+
+## Refreshing Hubble observation records
+
+```sh
+node scripts/resolve-hubble.mjs            # all targets (~5 min, MAST is slow)
+node scripts/resolve-hubble.mjs lagoon     # just some, merged into the JSON
+```
+
+## Credits
+
+The NASA EPIC team (DSCOVR); the NASA Image and Video Library (NASA/ESA/STScI); MAST at STScI; CelesTrak; NASA 3D Resources; NASA Blue Marble via the three.js examples; d3-celestial by Olaf Frohn (BSD-3-Clause, Hipparcos data). This is not an official NASA product.
