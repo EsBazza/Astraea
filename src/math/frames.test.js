@@ -20,6 +20,8 @@ import {
   raySphere,
   axisCorrection,
   epicFilenameTime,
+  skyPatchBasis,
+  photoTangent,
 } from './frames.js';
 import { sunPositionKm } from './astro.js';
 
@@ -78,6 +80,60 @@ describe('time helpers', () => {
   it('parses EPIC filename timestamps', () => {
     expect(epicFilenameTime('epic_1b_20261125001751').toISOString()).toBe('2026-11-25T00:17:51.000Z');
     expect(epicFilenameTime('nope')).toBeNull();
+  });
+});
+
+describe('sky patch basis', () => {
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  it('is orthonormal and tangent to the sphere', () => {
+    for (const [ra, dec, rot] of [[83.8, -5.4, 0], [274.7, -13.8, 37], [10.7, 41.3, -120], [180, 75, 90]]) {
+      const b = skyPatchBasis(ra, dec, rot);
+      expect(Math.abs(dot(b.up, b.center))).toBeLessThan(1e-12);
+      expect(Math.abs(dot(b.right, b.center))).toBeLessThan(1e-12);
+      expect(Math.abs(dot(b.up, b.right))).toBeLessThan(1e-12);
+      expect(Math.hypot(...b.up)).toBeCloseTo(1, 12);
+      expect(Math.hypot(...b.right)).toBeCloseTo(1, 12);
+    }
+  });
+
+  it('north points toward increasing Dec, east toward increasing RA', () => {
+    const b = skyPatchBasis(100, 20, 0);
+    const n = radecToDir(100, 20.01);
+    const e = radecToDir(100.01, 20);
+    expect(angleDeg(b.north, n.map((v, i) => v - b.center[i]))).toBeLessThan(0.1);
+    expect(angleDeg(b.east, e.map((v, i) => v - b.center[i]))).toBeLessThan(0.1);
+  });
+
+  it('unrotated image is north-up with east on the left (seen from inside)', () => {
+    const b = skyPatchBasis(100, 20, 0);
+    expect(angleDeg(b.up, b.north)).toBeLessThan(1e-9);
+    expect(angleDeg(b.right, b.east.map((v) => -v))).toBeLessThan(1e-9);
+  });
+
+  it('position angle 90° puts east at the top', () => {
+    const b = skyPatchBasis(100, 20, 90);
+    expect(angleDeg(b.up, b.east)).toBeLessThan(1e-9);
+  });
+});
+
+describe('photo tangent projection', () => {
+  it('Earth center maps to the image center, limb to tan(asin(R/d))', () => {
+    const cam = [0, 0, 1400];
+    const c = photoTangent([0, 0, 0], cam, [0, 1, 0]);
+    expect(Math.abs(c.x) + Math.abs(c.y)).toBeLessThan(1e-12);
+    // tangent point of the limb seen from distance d
+    const R = 6.371;
+    const d = 1400;
+    const a = Math.asin(R / d);
+    const limb = [R * Math.cos(a), 0, R * Math.sin(a)];
+    const t = photoTangent(limb, cam, [0, 1, 0]);
+    expect(t.x).toBeCloseTo(Math.tan(a), 10);
+  });
+
+  it('north (+Y) is up and +X is right for a camera on +Z', () => {
+    const cam = [0, 0, 1400];
+    expect(photoTangent([0, 5, 0], cam, [0, 1, 0]).y).toBeGreaterThan(0);
+    expect(photoTangent([5, 0, 0], cam, [0, 1, 0]).x).toBeGreaterThan(0);
   });
 });
 

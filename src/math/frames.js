@@ -142,6 +142,45 @@ export function axisCorrection(modelForward, modelUp, bodyForward, bodyUp) {
   return new Quaternion().setFromRotationMatrix(m);
 }
 
+/**
+ * Local sky basis at (ra, dec) for placing an image on the celestial sphere.
+ * `rotationDeg` is the position angle of the image's up direction, measured
+ * from north through east (0 = north-up). Seen from inside the sphere with
+ * north up, east is on the LEFT, so `right` = -east for an unrotated image.
+ * All vectors are J2000 unit arrays.
+ */
+export function skyPatchBasis(raDeg, decDeg, rotationDeg = 0) {
+  const a = raDeg * DEG;
+  const d = decDeg * DEG;
+  const center = radecToDir(raDeg, decDeg);
+  const north = [-Math.sin(d) * Math.cos(a), -Math.sin(d) * Math.sin(a), Math.cos(d)];
+  const east = [-Math.sin(a), Math.cos(a), 0];
+  const t = rotationDeg * DEG;
+  const up = north.map((n, i) => n * Math.cos(t) + east[i] * Math.sin(t));
+  const left = east.map((e, i) => e * Math.cos(t) - north[i] * Math.sin(t));
+  const right = left.map((v) => -v);
+  return { center, north, east, up, right };
+}
+
+/**
+ * Where a world point lands in a photo taken from `camPos` looking at the
+ * origin with `up` as the image's up direction (Three-style camera basis).
+ * Returns tangent-plane coordinates (x right, y up) or null when behind.
+ * Mirrors the GLSL in scene/earth.js; used for tests and debugging.
+ * @param {number[]} p      world point
+ * @param {number[]} camPos camera position (looks at the origin)
+ * @param {number[]} up     approximate up vector
+ */
+export function photoTangent(p, camPos, up) {
+  const f = new Vector3(...camPos).negate().normalize(); // forward
+  const r = new Vector3().crossVectors(f, new Vector3(...up)).normalize(); // right
+  const u = new Vector3().crossVectors(r, f); // true up
+  const d = new Vector3(...p).sub(new Vector3(...camPos));
+  const z = d.dot(f);
+  if (z <= 0) return null;
+  return { x: d.dot(r) / z, y: d.dot(u) / z };
+}
+
 /** Scene units from km. */
 export function kmToScene(v, kmPerUnit) {
   return Array.isArray(v) ? v.map((x) => x / kmPerUnit) : v / kmPerUnit;
