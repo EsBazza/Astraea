@@ -4,7 +4,7 @@ import { resolvePointing, pointingDiagnostics } from '../scene/pointing.js';
 
 const f = (v, d = 3) => (v === null || v === undefined || Number.isNaN(v) ? '—' : v.toFixed(d));
 
-export function renderDiagnostics(el, current) {
+export function renderDiagnostics(el, current, scene) {
   if (!current) {
     el.replaceChildren();
     return;
@@ -31,6 +31,23 @@ export function renderDiagnostics(el, current) {
     tr.children[0].textContent = k;
     tr.children[1].textContent = v;
     tb.append(tr);
+  }
+  // Alignment tool for registered sky pictures: fade the picture to compare
+  // it with the survey underneath (stars and nebula structure must coincide).
+  if (current.obs.extras.skyLayers && scene) {
+    const wrap = document.createElement('label');
+    wrap.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:8px';
+    wrap.textContent = 'Picture opacity';
+    const range = document.createElement('input');
+    range.type = 'range';
+    range.min = '0';
+    range.max = '1';
+    range.step = '0.05';
+    range.value = '1';
+    range.id = 'align-opacity';
+    range.addEventListener('input', () => scene.setSkyImageOpacity(Number(range.value)));
+    wrap.append(range);
+    el.append(wrap);
   }
   const btn = el.querySelector('#btn-validate');
   btn.disabled = current.mission.query.type !== 'date';

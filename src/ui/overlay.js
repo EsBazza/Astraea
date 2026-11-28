@@ -104,6 +104,12 @@ export function createOverlay(root, { onReplay, onExplore }) {
       a.textContent = obs.extras.imageFullUrl ? 'Full resolution' : 'Source';
       actions.append(a);
     }
+    if (obs.extras.credit) {
+      const p = document.createElement('p');
+      p.className = 'caption credit';
+      p.textContent = `Credit: ${obs.extras.credit}`;
+      c.append(p);
+    }
     c.append(actions);
     return c;
   }
@@ -114,26 +120,39 @@ export function createOverlay(root, { onReplay, onExplore }) {
     },
     /** Start loading the photo early (during the fly-in). */
     prepare(obs) {
+      if (obs.extras.revealMode === 'sky') {
+        pending = Promise.resolve(null);
+        return pending;
+      }
       const urls = obs.extras.imageCandidates || [obs.extras.imageUrl];
       pending = loadFirst(urls).catch(() => null);
       return pending;
     },
-    /** Cross-fade to the photo. */
+    /**
+     * Cross-fade to the photo, or (sky mode) only slide in the details card
+     * over the 3D view, where the picture already sits on the sky.
+     */
     async reveal(obs, { instant = false } = {}) {
-      if (!pending) this.prepare(obs);
-      const img = await pending;
+      const skyMode = obs.extras.revealMode === 'sky';
+      root.classList.toggle('sky', skyMode);
       obsShown = obs;
-      const fig = document.createElement('figure');
-      if (img) {
-        img.alt = `${obs.extras.target} as photographed by ${obs.extras.satelliteName}`;
-        fig.append(img);
+      if (skyMode) {
+        root.replaceChildren(card(obs, true));
       } else {
-        const e = document.createElement('div');
-        e.className = 'img-error';
-        e.textContent = 'Photo unavailable';
-        fig.append(e);
+        if (!pending) this.prepare(obs);
+        const img = await pending;
+        const fig = document.createElement('figure');
+        if (img) {
+          img.alt = `${obs.extras.target} as photographed by ${obs.extras.satelliteName}`;
+          fig.append(img);
+        } else {
+          const e = document.createElement('div');
+          e.className = 'img-error';
+          e.textContent = 'Photo unavailable';
+          fig.append(e);
+        }
+        root.replaceChildren(fig, card(obs, !!img));
       }
-      root.replaceChildren(fig, card(obs, !!img));
       root.hidden = false;
       if (instant) {
         root.style.transition = 'none';

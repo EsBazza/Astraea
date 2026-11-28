@@ -1,9 +1,12 @@
-// Hubble mission module: curated gallery + MAST observation time + CelesTrak orbit.
+// Hubble mission module: curated ESA/Hubble pictures with sky registration,
+// MAST observation times, and Hubble's orbit (historical Space-Track elements
+// when available locally, else current CelesTrak elements).
 import { twoline2satrec, propagate } from 'satellite.js';
 import { dateToMjd, mjdToDate, radecToDir, angleDeg } from '../../math/frames.js';
 import { sunPositionKm } from '../../math/astro.js';
+import { surveyLayer } from '../../data/hips.js';
 import { getJson } from '../http.js';
-import { TARGETS, imageUrls } from './targets.js';
+import { TARGETS, esaUrls } from './targets.js';
 import OBSERVATIONS from './observations.json';
 
 // Historical element sets from Space-Track (scripts/pick-hst-tles.mjs). The file
@@ -72,6 +75,30 @@ async function queryMast(t) {
   return null;
 }
 
+/** The picture as a registered sky layer, plus a wider survey cutout under it. */
+function skyLayers(t) {
+  const urls = esaUrls(t.esaId);
+  const imageFovDeg = (Math.max(t.width, t.height) * t.arcsecPerPx) / 3600;
+  const surveyFov = Math.min(8, Math.max(0.25, imageFovDeg * 4));
+  return [
+    surveyLayer(t.ra, t.dec, surveyFov),
+    {
+      kind: 'image',
+      url: urls.screen,
+      ra: t.ra,
+      dec: t.dec,
+      refX: t.refX,
+      refY: t.refY,
+      arcsecPerPx: t.arcsecPerPx,
+      rotationDeg: t.rotationDeg,
+      width: t.width,
+      height: t.height,
+      feather: 0.03,
+      credit: t.credit,
+    },
+  ];
+}
+
 /** @type {import('../types.js').Mission} */
 export default {
   id: 'hubble',
@@ -94,14 +121,14 @@ export default {
 
   async listPhotos() {
     return TARGETS.map((t) => {
-      const urls = imageUrls(t.nasaId);
+      const urls = esaUrls(t.esaId);
       return {
         id: t.id,
         title: t.title,
         subtitle: t.years[0] === t.years[1] ? String(t.years[0]) : `${t.years[0]}–${t.years[1]}`,
         timestamp: null,
         thumbUrl: urls.thumb,
-        imageUrl: urls.large,
+        imageUrl: urls.screen,
       };
     });
   },
@@ -109,13 +136,12 @@ export default {
   async getObservation(photoId) {
     const t = TARGETS.find((x) => x.id === photoId);
     if (!t) throw new Error(`Unknown Hubble target ${photoId}`);
-    const urls = imageUrls(t.nasaId);
+    const urls = esaUrls(t.esaId);
     const approxNotes = [];
 
-    const [obs, tle] = await Promise.all([
-      findObservation(t),
-      HISTORICAL_TLES[photoId] ? Promise.resolve(null) : loadTle(),
-    ]);
+    // Prefer the historical element set (epoch within ~3 days of the observation).
+    const hist = HISTORICAL_TLES[photoId];
+    const [obs, tle] = await Promise.all([findObservation(t), hist ? Promise.resolve(null) : loadTle()]);
 
     let timestamp;
     if (obs) {
@@ -126,10 +152,8 @@ export default {
       approxNotes.push('Observation time unavailable from MAST; using the middle of the year.');
     }
 
-    // Orbit: propagate the current TLE. A TLE is only accurate for ~2 weeks
-    // around its epoch, so older times give an illustrative orbit position.
-    // Prefer the historical element set (epoch within ~3 days of the observation).
-    const hist = HISTORICAL_TLES[photoId];
+    // Orbit: a TLE is only accurate for ~2 weeks around its epoch, so older
+    // times without a historical element set give an illustrative position.
     const satrec = hist ? twoline2satrec(hist.line1, hist.line2) : twoline2satrec(tle.line1, tle.line2);
     const epoch = mjdToDate(satrec.jdsatepoch + (satrec.jdsatepochF || 0) - 2400000.5);
     const ageDays = Math.abs(timestamp - epoch) / MS_DAY;
@@ -138,13 +162,10 @@ export default {
       pv = propagate(satrec, timestamp);
     } else {
       // SGP4 diverges (or errors) years away from the epoch. Propagate to the same
-      // time of day near the epoch instead: right altitude/inclination, and the
-      // Earth below is rotated consistently with the observation's GMST.
+      // time of day near the epoch, at the nearest point in the orbit from which
+      // the target is not hidden by Earth (~20° bright-limb avoidance).
       const shift = Math.round((timestamp - epoch) / MS_DAY) * MS_DAY;
       const base = timestamp.getTime() - shift;
-      // The orbital phase is unknown this far out, so pick the nearest point
-      // in the orbit from which the target is not hidden by Earth (Hubble
-      // never observes through the Earth: ~20° bright-limb avoidance).
       const dirJ = radecToDir(t.ra, t.dec);
       for (let k = 0; k <= 100; k++) {
         const minutes = k % 2 ? (k + 1) / 2 : -k / 2;
@@ -171,6 +192,8 @@ export default {
     const p = pv.position;
     const satellitePosition = [p.x, p.y, p.z]; // TEME ≈ J2000 (~0.3°)
     const altKm = Math.hypot(...satellitePosition) - 6378.137;
+    const fovW = (t.width * t.arcsecPerPx) / 60;
+    const fovH = (t.height * t.arcsecPerPx) / 60;
 
     return {
       missionId: 'hubble',
@@ -186,20 +209,22 @@ export default {
         target: t.title,
         instrument: obs ? obs.instrument_name : 'Unknown',
         satelliteName: 'Hubble Space Telescope',
-        fovDeg: 6, // illustrative: the real HST field (~0.05°) is too small to show context
-        imageUrl: urls.large,
-        imageCandidates: urls.candidates,
-        imageCaption: t.composite ? 'Composite: combines Hubble with other telescopes.' : 'Processed image from NASA.',
+        fovDeg: 6, // used only when no sky layers are present
+        revealMode: 'sky', // end in the 3D sky on the registered picture
+        skyLayers: skyLayers(t),
+        imageUrl: urls.screen,
+        credit: `${t.credit} (ESA/Hubble, CC BY 4.0). Sky survey: DSS2 via CDS.`,
         sourceUrl: urls.page,
         metadata: [
           ['Target', t.title + (t.note ? ` (${t.note})` : '')],
           ['Sky position', `RA ${fmtRa(t.ra)}, Dec ${fmtDec(t.dec)}`],
+          ['Field of view', `${fovW.toFixed(2)}′ × ${fovH.toFixed(2)}′`],
           ['Observed', fmtUtc(timestamp) + (obs ? '' : ' (approx.)')],
           ['Instrument', obs ? `${obs.instrument_name}${obs.filters ? ' · ' + obs.filters : ''}` : '—'],
           ['MAST observation', obs ? obs.obs_id : '—'],
           ['Altitude', `${Math.round(altKm)} km`],
           ['Orbit data', hist ? 'Space-Track.org / USSPACECOM (historical)' : 'CelesTrak (current elements)'],
-          ['Image', t.nasaId],
+          ['Picture', `ESA/Hubble ${t.esaId}`],
         ],
       },
     };

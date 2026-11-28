@@ -187,6 +187,10 @@ A Space-Track account. The user runs the script once, or gives the credentials f
 - **V2 done** (2026-11-28):
   - The EPIC photo is projected on the globe; the disk is measured per image at runtime instead of by a calibration script.
   - "Photo on globe" toggle, neighbor prefetch for the day slider, `?diff=1` debug view.
+- **V3 done** (2026-11-28):
+  - Pictures switched to ESA/Hubble, whose published registration replaced the hand-tuned fovDeg/rotationDeg and the planned alignment sliders. The debug view keeps a "Picture opacity" slider to verify alignment.
+  - Staged zoom: survey, then the picture, rolled to the picture's up direction.
+  - The replay ends in the sky with the details card.
 - **V6 done early** (2026-11-28): Space-Track history fetched once, all 17 targets on historical element sets, local-only.
 
 ## Order and milestones

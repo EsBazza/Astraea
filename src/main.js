@@ -216,7 +216,7 @@ async function selectPhoto(photoId, { fly = true } = {}) {
     prefetchNeighbours(photoId);
     if (DEBUG) {
       els.debug.hidden = false;
-      renderDiagnostics(els.debug, current);
+      renderDiagnostics(els.debug, current, scene);
     }
 
     if (!fly) {

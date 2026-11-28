@@ -39,13 +39,17 @@ scripts/             resolve-hubble.mjs: pre-resolves Hubble observation records
 
 To add a mission, add a folder under `src/missions/` and one line in `src/missions/index.js`. The scene code does not change.
 
-## Refreshing Hubble observation records
+## Refreshing Hubble data
 
 ```sh
-node scripts/resolve-hubble.mjs            # all targets (~5 min, MAST is slow)
+node scripts/resolve-esa.mjs               # picture registration from esahubble.org
+node scripts/resolve-hubble.mjs            # observation times from MAST (~5 min, MAST is slow)
 node scripts/resolve-hubble.mjs lagoon     # just some, merged into the JSON
+node scripts/pick-hst-tles.mjs             # historical orbits (needs the local Space-Track history)
 ```
+
+The Space-Track history (`data/private/`) is downloaded once with `scripts/fetch-hst-history.mjs`. It stays local and out of git (see `docs/FINDINGS.md`).
 
 ## Credits
 
-The NASA EPIC team (DSCOVR); the NASA Image and Video Library (NASA/ESA/STScI); MAST at STScI; CelesTrak; NASA 3D Resources; NASA Blue Marble via the three.js examples; d3-celestial by Olaf Frohn (BSD-3-Clause, Hipparcos data). This is not an official NASA product.
+The NASA EPIC team (DSCOVR); ESA/Hubble & NASA pictures (CC BY 4.0, full credit shown per picture); DSS2 survey cutouts via CDS hips2fits; MAST at STScI; CelesTrak; NASA 3D Resources; NASA Blue Marble via the three.js examples; d3-celestial by Olaf Frohn (BSD-3-Clause, Hipparcos data). This is not an official NASA product.

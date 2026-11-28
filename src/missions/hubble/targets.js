@@ -1,39 +1,50 @@
-// Curated Hubble gallery. Each entry pairs a NASA Image and Video Library picture
-// (nasaId) with sky coordinates (resolved once via MAST Mast.Name.Lookup, degrees,
-// J2000) and the year window in which the image's data was taken. The exact
-// observation time is looked up at runtime from MAST within that window.
+// Curated Hubble gallery. Pictures come from ESA/Hubble (esahubble.org, CC BY 4.0
+// with mandatory credit), which publishes each picture's astrometric registration:
+// reference pixel, plate scale and rotation. scripts/resolve-esa.mjs reads those
+// into registration.js, so pictures can be placed exactly on the sky.
 //
-// `composite: true` marks pictures that combine Hubble with other telescopes.
+// `years`: the window in which the picture's data was taken; the observation
+// time is the earliest HST science image of the field within it (MAST).
 
-/** @type {{id:string,title:string,resolveName:string,ra:number,dec:number,years:[number,number],nasaId:string,composite?:boolean,note?:string}[]} */
-export const TARGETS = [
-  { id: 'pillars', title: 'Pillars of Creation (infrared)', resolveName: 'M16', ra: 274.7, dec: -13.8333, years: [2014, 2014], nasaId: 'GSFC_20171208_Archive_e000842' },
-  { id: 'orion', title: 'Orion Nebula', resolveName: 'M42', ra: 83.8201, dec: -5.3876, years: [2004, 2005], nasaId: 'PIA01322', composite: true },
-  { id: 'crab', title: 'Crab Nebula', resolveName: 'M1', ra: 83.6324, dec: 22.0174, years: [1999, 2000], nasaId: 'PIA03606' },
-  { id: 'sombrero', title: 'Sombrero Galaxy', resolveName: 'M104', ra: 189.9976, dec: -11.6231, years: [2003, 2003], nasaId: 'PIA15226' },
-  { id: 'whirlpool', title: 'Whirlpool Galaxy', resolveName: 'M51', ra: 202.4696, dec: 47.1953, years: [1995, 1999], nasaId: 'PIA04230' },
-  { id: 'uvudf', title: 'Ultra Deep Field in ultraviolet', resolveName: 'HUDF', ra: 53.1625, dec: -27.7914, years: [2012, 2013], nasaId: 'GSFC_20171208_Archive_e001061' },
-  { id: 'mystic', title: 'Mystic Mountain, Carina Nebula', resolveName: 'Mystic Mountain', ra: 161.2593, dec: -59.6999, years: [2010, 2010], nasaId: 'PIA15985' },
-  { id: 'twinjet', title: 'Twin Jet Nebula', resolveName: 'M2-9', ra: 256.4069, dec: -10.1423, years: [1997, 2015], nasaId: 'GSFC_20171208_Archive_e000637', note: 'M2-9' },
-  { id: 'ring', title: 'Ring Nebula', resolveName: 'M57', ra: 283.3962, dec: 33.0291, years: [2011, 2012], nasaId: 'GSFC_20171208_Archive_e001464', composite: true },
-  { id: 'helix', title: 'Helix Nebula', resolveName: 'NGC 7293', ra: 337.4106, dec: -20.8372, years: [2002, 2002], nasaId: 'PIA03678', composite: true },
-  { id: 'horsehead', title: 'Horsehead Nebula (infrared)', resolveName: 'Horsehead Nebula', ra: 85.2458, dec: -2.4583, years: [2012, 2012], nasaId: 'PIA16008' },
-  { id: 'ngc3982', title: 'NGC 3982, a pinwheel of star birth', resolveName: 'NGC 3982', ra: 179.1171, dec: 55.1253, years: [2009, 2010], nasaId: 'GSFC_20171208_Archive_e001979' },
-  { id: 'antennae', title: 'Antennae Galaxies', resolveName: 'NGC 4038', ra: 180.4708, dec: -18.8676, years: [2010, 2011], nasaId: 'GSFC_20171208_Archive_e001327' },
-  { id: 'lagoon', title: 'Heart of the Lagoon Nebula', resolveName: 'M8', ra: 270.904, dec: -24.387, years: [2004, 2010], nasaId: 'GSFC_20171208_Archive_e001955' },
-  { id: 'tarantula', title: 'Tarantula Nebula', resolveName: '30 Doradus', ra: 84.6766, dec: -69.1009, years: [2009, 2011], nasaId: 'PIA14415', composite: true },
-  { id: 'etacar', title: 'Eta Carinae', resolveName: 'Eta Carinae', ra: 161.2648, dec: -59.6844, years: [1995, 1996], nasaId: 'PIA20294' },
-  { id: 'andromeda', title: 'Andromeda Galaxy panorama', resolveName: 'M31', ra: 10.6847, dec: 41.2687, years: [2010, 2013], nasaId: 'GSFC_20171208_Archive_e000839' },
+/** @type {{id:string,title:string,esaId:string,resolveName:string,years:[number,number],note?:string}[]} */
+export const CURATED = [
+  { id: 'pillars', title: 'Pillars of Creation (infrared)', esaId: 'heic1501b', resolveName: 'M16', years: [2014, 2014] },
+  { id: 'orion', title: 'Orion Nebula', esaId: 'heic0601a', resolveName: 'M42', years: [2004, 2005] },
+  { id: 'crab', title: 'Crab Nebula', esaId: 'heic0515a', resolveName: 'M1', years: [1999, 2000] },
+  { id: 'sombrero', title: 'Sombrero Galaxy', esaId: 'opo0328a', resolveName: 'M104', years: [2003, 2003] },
+  { id: 'whirlpool', title: 'Whirlpool Galaxy', esaId: 'heic0506a', resolveName: 'M51', years: [2005, 2005] },
+  { id: 'uvudf', title: 'Ultra Deep Field in ultraviolet', esaId: 'heic1411a', resolveName: 'HUDF', years: [2012, 2013] },
+  { id: 'mystic', title: 'Mystic Mountain, Carina Nebula', esaId: 'heic1007a', resolveName: 'HH 901', years: [2010, 2010] },
+  { id: 'twinjet', title: 'Twin Jet Nebula', esaId: 'heic1518a', resolveName: 'M2-9', years: [1997, 2015], note: 'M2-9' },
+  { id: 'ring', title: 'Ring Nebula', esaId: 'heic1310a', resolveName: 'M57', years: [2011, 2012] },
+  { id: 'butterfly', title: 'Butterfly Nebula', esaId: 'heic0910h', resolveName: 'NGC 6302', years: [2009, 2009], note: 'NGC 6302' },
+  { id: 'horsehead', title: 'Horsehead Nebula (infrared)', esaId: 'heic1307a', resolveName: 'Horsehead Nebula', years: [2012, 2012] },
+  { id: 'ngc3982', title: 'NGC 3982, a pinwheel of star birth', esaId: 'opo1036a', resolveName: 'NGC 3982', years: [2009, 2010] },
+  { id: 'antennae', title: 'Antennae Galaxies', esaId: 'heic0615a', resolveName: 'NGC 4038', years: [2004, 2005] },
+  { id: 'lagoon', title: 'Heart of the Lagoon Nebula', esaId: 'heic1015a', resolveName: 'M8', years: [2004, 2010] },
+  { id: 'tarantula', title: 'Tarantula Nebula', esaId: 'heic1206a', resolveName: '30 Doradus', years: [2009, 2011] },
+  { id: 'm82', title: 'Starburst Galaxy M82', esaId: 'heic0604a', resolveName: 'M82', years: [2006, 2006] },
+  { id: 'andromeda', title: 'Andromeda Galaxy panorama', esaId: 'heic1502a', resolveName: 'M31', years: [2010, 2013] },
 ];
 
-export function imageUrls(nasaId) {
-  const base = `https://images-assets.nasa.gov/image/${encodeURIComponent(nasaId)}/${encodeURIComponent(nasaId)}`;
-  // Not every item has a ~large rendition; ~orig always exists (and is < 1 MB here).
+import { REGISTRATION } from './registration.js';
+
+/**
+ * Curated targets merged with their registration. ra/dec are the picture's
+ * reference position (degrees, J2000), so the sight line hits the picture's
+ * reference pixel exactly.
+ */
+export const TARGETS = CURATED.filter((t) => REGISTRATION[t.id]).map((t) => ({
+  ...t,
+  ...REGISTRATION[t.id],
+}));
+
+export function esaUrls(esaId) {
+  const cdn = 'https://cdn.esahubble.org/archives/images';
   return {
-    thumb: `${base}~thumb.jpg`,
-    large: `${base}~large.jpg`,
-    orig: `${base}~orig.jpg`,
-    candidates: [`${base}~large.jpg`, `${base}~orig.jpg`],
-    page: `https://images.nasa.gov/details/${encodeURIComponent(nasaId)}`,
+    thumb: `${cdn}/thumb300y/${esaId}.jpg`,
+    screen: `${cdn}/screen/${esaId}.jpg`, // 1280 px; the registration refers to this rendition
+    large: `${cdn}/large/${esaId}.jpg`,
+    page: `https://esahubble.org/images/${esaId}/`,
   };
 }

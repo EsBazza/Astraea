@@ -3,7 +3,73 @@
 // The group follows the camera so parallax never shows.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { j2000ToThree, radecToDir } from '../math/frames.js';
+import { j2000ToThree, radecToDir, skyPatchBasis } from '../math/frames.js';
+
+const ARCSEC = Math.PI / 648000;
+
+/**
+ * A registered image as a patch on the celestial sphere. The image is assumed
+ * to be in TAN (gnomonic) projection about its reference pixel: each grid
+ * vertex is placed at its tangent-plane position and pushed out to the sphere,
+ * so the texture lands where it belongs on the sky.
+ * @param {object} layer  { ra, dec, refX, refY, arcsecPerPx, rotationDeg, width, height, feather }
+ * @param {number} radius
+ */
+function buildPatchGeometry(layer, radius) {
+  const { up, right, center } = skyPatchBasis(layer.ra, layer.dec, layer.rotationDeg);
+  const c = j2000ToThree(center);
+  const U = j2000ToThree(up);
+  const Rt = j2000ToThree(right);
+  const seg = 24;
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  for (let j = 0; j <= seg; j++) {
+    for (let i = 0; i <= seg; i++) {
+      const u = i / seg;
+      const v = j / seg; // v up
+      const px = u * layer.width;
+      const py = (1 - v) * layer.height; // pixel rows run downward
+      const xi = (px - layer.refX) * layer.arcsecPerPx * ARCSEC;
+      const eta = (layer.refY - py) * layer.arcsecPerPx * ARCSEC;
+      const p = c.clone().addScaledVector(Rt, xi).addScaledVector(U, eta).normalize().multiplyScalar(radius);
+      pos.push(p.x, p.y, p.z);
+      uv.push(u, v);
+    }
+  }
+  for (let j = 0; j < seg; j++) {
+    for (let i = 0; i < seg; i++) {
+      const a = j * (seg + 1) + i;
+      idx.push(a, a + 1, a + seg + 1, a + 1, a + seg + 2, a + seg + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+const patchVS = `#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  #include <logdepthbuf_vertex>
+}`;
+const patchFS = `#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform sampler2D map; uniform float opacity; uniform float feather;
+varying vec2 vUv;
+void main() {
+  #include <logdepthbuf_fragment>
+  vec4 c = texture2D(map, vUv);
+  float e = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+  float a = feather > 0.0 ? smoothstep(0.0, feather, e) : 1.0;
+  gl_FragColor = vec4(c.rgb, a * opacity);
+  #include <colorspace_fragment>
+}`;
 
 const LOGDEPTH_VS_PARS = '#include <common>\n#include <logdepthbuf_pars_vertex>\n';
 const LOGDEPTH_FS_PARS = '#include <common>\n#include <logdepthbuf_pars_fragment>\n';
@@ -174,9 +240,79 @@ export async function createSky(radius) {
   target.add(targetLabel);
   group.add(target);
 
+  // Registered image layers (survey cutout, then the picture itself)
+  const layerGroup = new THREE.Group();
+  group.add(layerGroup);
+  const texLoader = new THREE.TextureLoader().setCrossOrigin('anonymous');
+  let layerToken = 0;
+
+  let imageOpacity = 1; // debug: see the survey through the picture
+
+  function clearLayers() {
+    for (const m of [...layerGroup.children]) {
+      layerGroup.remove(m);
+      m.geometry.dispose();
+      if (m.material.uniforms.map.value) m.material.uniforms.map.value.dispose();
+      m.material.dispose();
+    }
+  }
+
   return {
     group,
     radius,
+    /**
+     * Replace the sky image layers. Earlier layers draw underneath later ones.
+     * @returns {Promise<void>} resolves when all textures have loaded (or failed)
+     */
+    setLayers(layers = []) {
+      const token = ++layerToken;
+      clearLayers();
+      return Promise.all(
+        layers.map(async (layer, i) => {
+          const mat = new THREE.ShaderMaterial({
+            uniforms: { map: { value: null }, opacity: { value: 0 }, feather: { value: layer.feather ?? 0.02 } },
+            vertexShader: patchVS,
+            fragmentShader: patchFS,
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          // later layers slightly closer, so they draw over earlier ones and over the stars
+          const mesh = new THREE.Mesh(buildPatchGeometry(layer, radius * (0.99 - i * 0.002)), mat);
+          mesh.renderOrder = -8 + i;
+          mesh.frustumCulled = false;
+          mesh.userData.layer = layer;
+          layerGroup.add(mesh);
+          try {
+            const tex = await texLoader.loadAsync(layer.url);
+            if (token !== layerToken) {
+              tex.dispose();
+              return;
+            }
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = 8;
+            mat.uniforms.map.value = tex;
+            // fade in
+            const t0 = performance.now();
+            const fade = () => {
+              const k = Math.min(1, (performance.now() - t0) / 700);
+              mat.uniforms.opacity.value = k * (layer.kind === 'image' ? imageOpacity : 1);
+              if (k < 1 && token === layerToken) requestAnimationFrame(fade);
+            };
+            fade();
+          } catch (err) {
+            console.warn('Sky layer failed to load', layer.url, err);
+          }
+        }),
+      );
+    },
+    /** Alignment check: blend the picture over the survey (0..1). */
+    setImageOpacity(k) {
+      imageOpacity = k;
+      for (const m of layerGroup.children) {
+        if (m.userData.layer.kind === 'image' && m.material.uniforms.map.value) m.material.uniforms.opacity.value = k;
+      }
+    },
     setSun(dirThree) {
       if (!dirThree) {
         sun.visible = false;

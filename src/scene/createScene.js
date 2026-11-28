@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { j2000ToThree, gmstRad } from '../math/frames.js';
+import { j2000ToThree, gmstRad, skyPatchBasis } from '../math/frames.js';
 import { createEarth } from './earth.js';
 import { createSky, label } from './sky.js';
 import { createSunMoon } from './sunMoon.js';
@@ -190,7 +190,34 @@ export async function createScene(container) {
       target: lookTarget.clone(),
       fov: fovEnd,
     };
+    overview.up = up.clone();
+    chase.up = up.clone();
+    pov.up = up.clone();
     return { overview, chase, pov, up };
+  }
+
+  /**
+   * With registered sky layers, end on the picture: zoom in two stages (survey
+   * patch, then the picture filling the frame), rolled to the picture's own up.
+   */
+  function addSkyStages(poses, layers) {
+    const image = layers.find((l) => l.kind === 'image');
+    if (!image) return poses;
+    const survey = layers.find((l) => l.kind === 'survey');
+    const aspect = camera.aspect || 1.6;
+    const wDeg = (image.width * image.arcsecPerPx) / 3600;
+    const hDeg = (image.height * image.arcsecPerPx) / 3600;
+    // vertical FOV that fits the whole picture, with a margin
+    const fitFov = Math.max(hDeg, wDeg / aspect) * 1.12;
+    const imageUp = j2000ToThree(skyPatchBasis(image.ra, image.dec, image.rotationDeg).up);
+    const wide = {
+      position: poses.pov.position.clone(),
+      target: poses.pov.target.clone(),
+      fov: survey ? ((survey.width * survey.arcsecPerPx) / 3600) * 0.7 : Math.min(30, fitFov * 6),
+      up: imageUp.clone(),
+    };
+    const pov = { ...poses.pov, fov: fitFov, up: imageUp.clone() };
+    return { ...poses, wide, pov };
   }
 
   /**
@@ -283,7 +310,9 @@ export async function createScene(container) {
       annotations.push(ring);
     }
 
-    const poses = computePoses(satPos, pointing.dir, visual.lookTarget, preset, earth.radius, obs.extras.fovDeg);
+    sky.setLayers(obs.extras.skyLayers || []);
+    let poses = computePoses(satPos, pointing.dir, visual.lookTarget, preset, earth.radius, obs.extras.fovDeg);
+    if (obs.extras.skyLayers) poses = addSkyStages(poses, obs.extras.skyLayers);
     camera.up.copy(poses.up);
     controls.target.copy(poses.overview.target);
 
@@ -331,17 +360,19 @@ export async function createScene(container) {
     controls.enabled = false;
     setLabels(true);
     setAnnotations(true);
-    const { overview, chase, pov } = current.poses;
-    const start = currentPose(camera, controls.target);
+    const { overview, chase, wide, pov } = current.poses;
+    const start = { ...currentPose(camera, controls.target), up: camera.up.clone() };
     const startFar = start.position.distanceTo(overview.position) > overview.position.length() * 0.05;
-    const poses = startFar ? [start, overview, chase, pov] : [overview, chase, pov];
-    const durations = startFar ? [1.6, 2.8, 2.6] : [2.8, 2.6];
-    const last = poses.length - 2;
+    const tail = wide ? [chase, wide, pov] : [chase, pov];
+    const tailDur = wide ? [2.6, 2.4] : [2.6];
+    const poses = startFar ? [start, overview, ...tail] : [overview, ...tail];
+    const durations = startFar ? [1.6, 2.8, ...tailDur] : [2.8, ...tailDur];
+    const fadeSeg = poses.indexOf(chase); // the model fades while leaving the chase pose
     const sat = current.sat;
     anim = animatePoses(camera, poses, durations, {
       reducedMotion,
       onProgress(seg, t) {
-        if (seg === last) {
+        if (seg === fadeSeg) {
           sat.setOpacity(1 - THREE.MathUtils.smoothstep(t, 0.45, 0.85));
           if (t > 0.6 && labelsOn) {
             setLabels(false);
@@ -386,6 +417,10 @@ export async function createScene(container) {
     stopAnim,
     setConstellations(v) {
       for (const w of worlds.values()) w.sky.setConstellations(v);
+    },
+    /** Debug alignment: opacity of registered pictures over the survey. */
+    setSkyImageOpacity(k) {
+      for (const w of worlds.values()) w.sky.setImageOpacity(k);
     },
     /** Show/hide the photo projected on the globe. */
     setSurfacePhoto(on) {

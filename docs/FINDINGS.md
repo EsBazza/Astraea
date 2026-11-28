@@ -124,6 +124,16 @@ No chosen source needs a key. `.env.example` keeps `NASA_API_KEY` only for an op
 ### Textures and star data
 - eoimages.gsfc.nasa.gov (Blue Marble) refused connections, and svs.gsfc.nasa.gov (Deep Star Maps) returned 403. The Earth texture is three.js's `earth_atmos_2048.jpg` (Blue Marble derived, MIT repo). Stars and constellation lines come from **d3-celestial** (BSD-3-Clause, from Hipparcos, mag ≤ 6), drawn as real points: 5,044 stars and 88 constellations. Its license is included and credited.
 
+### Hubble pictures on the sky (V3)
+- **ESA/Hubble pages publish full sky registration** for their pictures, exposed as a WorldWideTelescope link with `ra`, `dec` (reference position), `x`, `y` (reference pixel in the 1280 px "screen" rendition), `scale` (arcsec per pixel) and `rotation`.
+  - Check: Orion heic0601a gives 1280 px × 1.4075″/px = 30.0′, matching the page's "Field of view 30.03 × 30.03 arcminutes".
+  - Convention: **rotation − 180 = position angle of the image's up direction** (north through east). Checked against the page's "North is N° left/right of vertical" for all 17 (for example 144.94 → −35.06° for "35.1° left").
+- `scripts/resolve-esa.mjs` reads this into `src/missions/hubble/registration.js`.
+- **Licensing:** ESA/Hubble images are CC BY 4.0 with a mandatory credit line; it is shown with each picture. The `cdn.esahubble.org` images send CORS `*`.
+- **Curated list changes:** Helix and Eta Carinae have no registered ESA image, so they were replaced by the Butterfly Nebula (heic0910h) and M82 (heic0604a). The Whirlpool now uses the 2005 ACS mosaic (heic0506a) and Antennae the 2004 data (heic0615a). Sight lines now aim at each picture's reference position, not a catalog center (Mystic Mountain moved 0.2°). Observation times and historical orbits were re-resolved; all 17 are in-window, and all are still clear of Earth.
+- **Survey underneath:** CDS hips2fits DSS2 colour, TAN, north up and east left. The first request for a field can take more than 6 s; the fly-in (about 8 s) usually hides it.
+- **Alignment verified by eye** with the debug "Picture opacity" slider. Pillars (PA −35°) and Whirlpool (PA +92°) coincide exactly with the DSS structures underneath, which confirms the rotation sign, parity, scale and reference pixel.
+
 ### Space-Track.org (historical Hubble TLEs)
 Read from space-track.org/documentation (2026-11-28). The full user agreement and the REST rules pages are behind login and were only partly readable.
 - **Rate limits:** "Limit API queries to less than 30 requests per 1 minute(s) and 300 requests per 1 hour(s)". The **gp_history** class is limited to **"1 / lifetime"** per object: "Once you download an object's history, you need to store it on your own servers; do not download it again." Accounts can be suspended for violations.

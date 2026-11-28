@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 
 /**
- * @typedef {{ position: THREE.Vector3, target: THREE.Vector3, fov: number }} Pose
+ * @typedef {{ position: THREE.Vector3, target: THREE.Vector3, fov: number, up?: THREE.Vector3 }} Pose
  */
 
 export function applyPose(camera, pose) {
+  if (pose.up) camera.up.copy(pose.up);
   camera.position.copy(pose.position);
   camera.fov = pose.fov;
   camera.updateProjectionMatrix();
@@ -38,6 +39,7 @@ export function animatePoses(camera, poses, durations, opts = {}) {
     const target = new THREE.Vector3().lerpVectors(a.target, b.target, t);
     camera.fov = Math.exp(Math.log(a.fov) + (Math.log(b.fov) - Math.log(a.fov)) * t);
     camera.updateProjectionMatrix();
+    if (a.up && b.up) camera.up.lerpVectors(a.up, b.up, t).normalize(); // roll smoothly
     camera.lookAt(target);
   };
 
