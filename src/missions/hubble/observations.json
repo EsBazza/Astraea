@@ -1,0 +1,160 @@
+{
+ "generated": "2026-11-28T09:00:27.932Z",
+ "source": "MAST Mast.Caom.Filtered.Position",
+ "radiusDeg": 0.1,
+ "observations": {
+  "pillars": {
+   "obs_id": "hst_13926_01_wfc3_ir_f110w_ick901",
+   "target_name": "LBN67-IR",
+   "t_min": 56901.99481522,
+   "t_max": 56902.01692078,
+   "instrument_name": "WFC3/IR",
+   "filters": "F110W",
+   "inWindow": true
+  },
+  "orion": {
+   "obs_id": "n8ni01010",
+   "target_name": "BN-S1",
+   "t_min": 53016.443992326385,
+   "t_max": 53016.45444267361,
+   "instrument_name": "NICMOS/NIC2",
+   "filters": "POL0L",
+   "inWindow": true
+  },
+  "crab": {
+   "obs_id": "o56g01bmq",
+   "target_name": "STAR-053433+215951-OFFSET",
+   "t_min": 51184.351550659725,
+   "t_max": 51184.353774421295,
+   "instrument_name": "STIS/CCD",
+   "filters": "MIRVIS",
+   "inWindow": true
+  },
+  "sombrero": {
+   "obs_id": "hst_9454_14_acs_hrc_f250w_j8ff14",
+   "target_name": "NGC4594",
+   "t_min": 52722.57616963,
+   "t_max": 52722.58024694,
+   "instrument_name": "ACS/HRC",
+   "filters": "F250W",
+   "inWindow": true
+  },
+  "whirlpool": {
+   "obs_id": "u2lq0201t",
+   "target_name": "SN-1994I",
+   "t_min": 49732.69186435185,
+   "t_max": 49732.699966203705,
+   "instrument_name": "WFPC2/PC",
+   "filters": "F439W",
+   "inWindow": true
+  },
+  "uvudf": {
+   "obs_id": "hst_12177_09_wfc3_ir_f140w_ibhj09",
+   "target_name": "GOODS-SOUTH-9",
+   "t_min": 55948.23248715,
+   "t_max": 55948.31520604,
+   "instrument_name": "WFC3/IR",
+   "filters": "F140W",
+   "inWindow": true
+  },
+  "mystic": {
+   "obs_id": "ob6064qoq",
+   "target_name": "ETA-CAR-A",
+   "t_min": 55258.58537994213,
+   "t_max": 55258.58741886574,
+   "instrument_name": "STIS/CCD",
+   "filters": "MIRVIS",
+   "inWindow": true
+  },
+  "twinjet": {
+   "obs_id": "u2sa8701m",
+   "target_name": "M2-9",
+   "t_min": 50592.24391855324,
+   "t_max": 50592.24507596065,
+   "instrument_name": "WFPC2/PC",
+   "filters": "F814W",
+   "inWindow": true
+  },
+  "ring": {
+   "obs_id": "ibh601050",
+   "target_name": "M-57",
+   "t_min": 55823.132502002314,
+   "t_max": 55823.14694626157,
+   "instrument_name": "WFC3/UVIS",
+   "filters": "F656N",
+   "inWindow": true
+  },
+  "helix": {
+   "obs_id": "o6l902weq",
+   "target_name": "NGC7293-ACQSTARB",
+   "t_min": 52542.30432430556,
+   "t_max": 52542.30640952546,
+   "instrument_name": "STIS/CCD",
+   "filters": "MIRVIS",
+   "inWindow": true
+  },
+  "horsehead": {
+   "obs_id": "hst_12812_51_wfc3_ir_f110w_ibxl51",
+   "target_name": "HORSEHEAD-COPY",
+   "t_min": 56222.70140508,
+   "t_max": 56222.72351101,
+   "instrument_name": "WFC3/IR",
+   "filters": "F110W",
+   "inWindow": true
+  },
+  "ngc3982": {
+   "obs_id": "hst_11570_22_wfc3_ir_f160w_ib1f22",
+   "target_name": "NGC-3982",
+   "t_min": 55047.32089258,
+   "t_max": 55047.39995443,
+   "instrument_name": "WFC3/IR",
+   "filters": "F160W",
+   "inWindow": true
+  },
+  "antennae": {
+   "obs_id": "ib5u91050",
+   "target_name": "NGC4038-39-JH-1",
+   "t_min": 55215.822864236114,
+   "t_max": 55215.913330173615,
+   "instrument_name": "WFC3/IR",
+   "filters": "F128N",
+   "inWindow": true
+  },
+  "lagoon": {
+   "obs_id": "hst_10547_08_acs_hrc_f330w_j9fh08",
+   "target_name": "HERSCHEL-36",
+   "t_min": 53601.69314149,
+   "t_max": 53601.69321399,
+   "instrument_name": "ACS/HRC",
+   "filters": "F330W",
+   "inWindow": true
+  },
+  "tarantula": {
+   "obs_id": "ib6wd1040",
+   "target_name": "30-DOR",
+   "t_min": 55124.17759047454,
+   "t_max": 55124.23955806713,
+   "instrument_name": "WFC3/UVIS",
+   "filters": "F336W",
+   "inWindow": true
+  },
+  "etacar": {
+   "obs_id": "u2dh0201t",
+   "target_name": "ETA-CAR",
+   "t_min": 49878.25505706018,
+   "t_max": 49878.255058333336,
+   "instrument_name": "WFPC2/PC",
+   "filters": "F658N",
+   "inWindow": true
+  },
+  "andromeda": {
+   "obs_id": "jb9d15010",
+   "target_name": "M31-BH",
+   "t_min": 55217.39894545139,
+   "t_max": 55217.48357519676,
+   "instrument_name": "ACS/WFC",
+   "filters": "F435W",
+   "inWindow": true
+  }
+ }
+}
