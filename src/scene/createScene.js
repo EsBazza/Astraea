@@ -43,6 +43,9 @@ export async function createScene(container) {
   scene.environmentIntensity = 0.35;
 
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 1e6);
+  /** Vertical FOV that shows `fovDeg` across the shorter screen side (like object-fit: contain). */
+  const containFov = (fovDeg) =>
+    camera.aspect >= 1 ? fovDeg : (2 * Math.atan(Math.tan((fovDeg * Math.PI) / 360) / camera.aspect) * 180) / Math.PI;
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
@@ -472,6 +475,11 @@ export async function createScene(container) {
       poses.chase.position.add(satPos.clone().normalize().multiplyScalar(minR - poses.chase.position.length() + preset.modelSize));
     }
     poses = buildShots(poses, { satPos, dir: pointing.dir, lookTarget: visual.lookTarget, preset, earthRadius: earth.radius, observer: !!model.none, sunDir });
+    // The revealed photo is drawn with object-fit: contain. On a portrait screen it
+    // fills the width, so the instrument view must span the photo's field across
+    // the width too, or the 3D view and the photo won't line up.
+    const photoFit = !obs.extras.revealMode && !obs.extras.zoomFovs && !obs.extras.skyLayers;
+    if (photoFit) poses.pov.fov = containFov(obs.extras.fovDeg);
     camera.up.copy(poses.up);
     controls.target.copy(poses.overview.target);
 
@@ -487,6 +495,7 @@ export async function createScene(container) {
       modelSizeKm: preset.modelSize * preset.kmPerUnit, // drawn size of the (enlarged) model
       surfacePhoto: null,
       photoDisk: null,
+      photoFit,
     };
     // Don't block on the photo: Blue Marble shows first, the photo fades in.
     applySurfacePhoto(w, obs, satPos);
@@ -649,6 +658,11 @@ export async function createScene(container) {
     renderer.setSize(w, h, false);
     labelRenderer.setSize(w, h);
     camera.aspect = w / h;
+    // keep the instrument view matched to the photo after a rotation or resize
+    if (current && current.photoFit) {
+      current.poses.pov.fov = containFov(current.obs.extras.fovDeg);
+      if (atPov && !anim) camera.fov = current.poses.pov.fov;
+    }
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(container);
@@ -673,7 +687,7 @@ export async function createScene(container) {
     },
     /** Warm the cache (e.g. neighbours on the day slider). */
     prefetchSurfacePhoto(url) {
-      if (url) loadSurfacePhoto(url).catch(() => {});
+      return url ? loadSurfacePhoto(url).then(() => {}, () => {}) : Promise.resolve();
     },
     get current() {
       return current;

@@ -36,6 +36,8 @@ const els = {
   photoToggle: $('toggle-photo'),
   photo: $('chk-photo'),
   timeline: $('timeline'),
+  play: $('btn-play'),
+  speed: $('btn-speed'),
   range: $('timeline-range'),
   rangeOut: $('timeline-out'),
   overlay: $('overlay'),
@@ -64,7 +66,12 @@ let scene = null;
 const scenePromise = import('./scene/createScene.js')
   .then(({ createScene }) => createScene(els.viewport))
   .then((s) => (scene = s));
-const overlay = createOverlay(els.overlay, { onReplay: () => replay(), onExplore: () => explore() });
+const overlay = createOverlay(els.overlay, {
+  onReplay: () => replay(),
+  onExplore: () => explore(),
+  // comparing against the photo projected on the globe would show the photo twice
+  onCompare: (on) => scene && scene.setSurfacePhoto(on ? false : els.photo.checked),
+});
 
 // ---------- helpers ----------
 function setLoading(text) {
@@ -150,6 +157,7 @@ function setMode(mode) {
 
 // ---------- mission + gallery ----------
 async function selectMission(id, { date, photo, q, observer } = {}) {
+  stopPlay();
   state.mission = getMission(id);
   state.photoId = null;
   state.token++;
@@ -239,7 +247,10 @@ async function loadPhotos({ autoSelect } = {}) {
     state.photos = photos;
     renderGallery(els.gallery, photos, {
       selectedId: state.photoId,
-      onSelect: (p) => selectPhoto(p.id),
+      onSelect: (p) => {
+        stopPlay();
+        selectPhoto(p.id);
+      },
       onHover: (p) => mission.prefetch && mission.prefetch(p.id),
     });
     setupTimeline();
@@ -341,8 +352,65 @@ function wait(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+// ---------- play the day (date missions) ----------
+// Steps through the day's photos on the globe. Each step waits for the next
+// photo to be decoded, so slow networks pause instead of stuttering.
+const SPEEDS = [
+  { label: '1×', ms: 1100 },
+  { label: '2×', ms: 550 },
+  { label: '4×', ms: 250 },
+];
+let speedIdx = 0;
+let playing = null; // { stop: boolean }
+
+function setPlayButton(on) {
+  els.play.textContent = on ? '❚❚' : '▶';
+  els.play.setAttribute('aria-label', on ? 'Pause' : 'Play the day');
+  els.play.setAttribute('aria-pressed', String(on));
+}
+
+function stopPlay() {
+  if (playing) playing.stop = true;
+  playing = null;
+  setPlayButton(false);
+}
+
+async function startPlay() {
+  if (!scene || !scene.current || state.photos.length < 2) return;
+  stopPlay();
+  const run = { stop: false };
+  playing = run;
+  setPlayButton(true);
+  // the time-lapse plays on the 3D globe, not on the flat photo
+  if (state.mode === 'revealed' || state.mode === 'flying' || state.mode === 'idle') {
+    state.token++;
+    overlay.hide();
+    scene.goTo('pov');
+    setMode('pov');
+  }
+  let i = state.photos.findIndex((p) => p.id === state.photoId);
+  if (i < 0 || i >= state.photos.length - 1) i = -1; // at the end: start over
+  while (!run.stop && i < state.photos.length - 1) {
+    const next = state.photos[i + 1];
+    await Promise.all([scene.prefetchSurfacePhoto(next.imageUrl), wait(SPEEDS[speedIdx].ms)]);
+    if (run.stop) return;
+    i++;
+    els.range.value = String(i);
+    els.rangeOut.textContent = next.title;
+    await selectPhoto(next.id, { fly: false });
+  }
+  if (playing === run) stopPlay();
+}
+
+els.play.addEventListener('click', () => (playing ? stopPlay() : startPlay()));
+els.speed.addEventListener('click', () => {
+  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  els.speed.textContent = SPEEDS[speedIdx].label;
+});
+
 async function replay() {
   if (!scene || !scene.current) return;
+  stopPlay();
   const token = ++state.token;
   overlay.hide();
   overlay.prepare(scene.current.obs);
@@ -360,6 +428,7 @@ async function replay() {
 
 async function skip() {
   if (!scene || !scene.current) return;
+  stopPlay();
   const token = ++state.token;
   scene.goTo('pov');
   setMode('pov');
@@ -384,6 +453,7 @@ if (params.has('diff')) els.overlay.classList.add('diff'); // debug: photo minus
 
 let scrubTimer = null;
 els.range.addEventListener('input', () => {
+  stopPlay(); // dragging the slider takes over from playback
   const p = state.photos[Number(els.range.value)];
   if (!p) return;
   els.rangeOut.textContent = p.title;

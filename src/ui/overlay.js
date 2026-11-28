@@ -28,9 +28,70 @@ function button(label, className, onClick) {
   return b;
 }
 
-export function createOverlay(root, { onReplay, onExplore }) {
+export function createOverlay(root, { onReplay, onExplore, onCompare }) {
   let pending = null; // Promise<HTMLImageElement|null>
   let obsShown = null;
+  // Compare: the photo is clipped at a divider so the 3D view shows beside it.
+  // Kept across in-place reveals (day-slider scrubbing).
+  let comparing = false;
+  let split = 50; // % of the stage width where the photo starts
+
+  function setSplit(v) {
+    split = Math.min(98, Math.max(2, v));
+    root.style.setProperty('--split', `${split}%`);
+    const d = root.querySelector('.compare-ui .divider');
+    if (d) d.setAttribute('aria-valuenow', String(Math.round(split)));
+  }
+
+  function compareUi() {
+    const ui = el('div', 'compare-ui');
+    const divider = el('div', 'divider');
+    divider.tabIndex = 0;
+    divider.setAttribute('role', 'slider');
+    divider.setAttribute('aria-label', 'Divider between the 3D model and the photo');
+    divider.setAttribute('aria-valuemin', '0');
+    divider.setAttribute('aria-valuemax', '100');
+    divider.setAttribute('aria-valuenow', String(Math.round(split)));
+    divider.append(el('span', 'grip', '⇆'));
+    const toSplit = (e) => {
+      const r = root.getBoundingClientRect();
+      setSplit(((e.clientX - r.left) / r.width) * 100);
+    };
+    divider.addEventListener('pointerdown', (e) => {
+      divider.setPointerCapture(e.pointerId);
+      toSplit(e);
+    });
+    divider.addEventListener('pointermove', (e) => divider.hasPointerCapture(e.pointerId) && toSplit(e));
+    divider.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 10 : 2;
+      if (e.key === 'ArrowLeft') setSplit(split - step);
+      else if (e.key === 'ArrowRight') setSplit(split + step);
+      else return;
+      e.preventDefault();
+      e.stopPropagation(); // the arrows would otherwise also move the day slider
+    });
+    ui.append(el('span', 'tag left', '3D model'), el('span', 'tag right', 'Real photo'), divider);
+    return ui;
+  }
+
+  function setComparing(on) {
+    comparing = on;
+    root.classList.toggle('compare', on);
+    const old = root.querySelector('.compare-ui');
+    if (old) old.remove();
+    if (on) {
+      root.append(compareUi());
+      setSplit(split);
+      const c = root.querySelector('.card');
+      if (c && !c.classList.contains('collapsed')) c.querySelector('.card-head .btn').click(); // out of the way
+    }
+    const b = root.querySelector('.btn-compare');
+    if (b) {
+      b.textContent = on ? 'Done' : 'Compare';
+      b.setAttribute('aria-pressed', String(on));
+    }
+    onCompare && onCompare(on);
+  }
 
   function card(obs, imgOk) {
     const c = el('section', 'card');
@@ -82,7 +143,14 @@ export function createOverlay(root, { onReplay, onExplore }) {
       }
       setTimeout(() => (share.textContent = 'Share'), 1600);
     });
-    actions.append(button('Replay', 'btn primary', onReplay), button('Free look', 'btn', onExplore), el('span', 'spacer'), share);
+    actions.append(button('Replay', 'btn primary', onReplay), button('Free look', 'btn', onExplore));
+    if (imgOk && obs.extras.revealMode !== 'sky' && obs.extras.surfacePhoto) {
+      const cmp = button(comparing ? 'Done' : 'Compare', 'btn btn-compare', () => setComparing(!comparing));
+      cmp.title = 'Drag a divider between the 3D model and the real photo';
+      cmp.setAttribute('aria-pressed', String(comparing));
+      actions.append(cmp);
+    }
+    actions.append(el('span', 'spacer'), share);
     const original = obs.extras.imageFullUrl || obs.extras.sourceUrl;
     if (original) {
       const a = el('a', 'btn quiet', 'Original');
@@ -133,6 +201,10 @@ export function createOverlay(root, { onReplay, onExplore }) {
           fig.append(el('div', 'img-error', 'Image unavailable'));
         }
         root.replaceChildren(fig, card(obs, !!img));
+        if (comparing) {
+          if (img) setComparing(true); // re-add the divider after an in-place swap
+          else setComparing(false);
+        }
       }
       root.hidden = false;
       if (instant) {
@@ -146,6 +218,7 @@ export function createOverlay(root, { onReplay, onExplore }) {
       }
     },
     hide() {
+      if (comparing) setComparing(false);
       root.classList.remove('shown');
       root.hidden = true;
       root.replaceChildren();

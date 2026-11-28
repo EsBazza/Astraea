@@ -290,12 +290,12 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
-  width: min(520px, calc(100% - 40px));
+  width: min(600px, calc(100% - 40px));
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 14px;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 12px;
   align-items: center;
-  z-index: 5;
+  z-index: 11; /* usable over the photo overlay too */
 }
 .timeline input { width: 100%; accent-color: var(--signal); }
 .timeline output { font: 12px var(--mono); color: var(--text); min-width: 72px; text-align: right; text-shadow: 0 0 6px #000; }
@@ -347,6 +347,33 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
 .overlay figure { margin: 0; position: absolute; inset: 0; }
 .overlay figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
 .overlay .img-error { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+/* Compare: the photo is clipped at the divider; the live 3D view shows to its left. */
+.overlay.compare { background: transparent; pointer-events: none; }
+.overlay.compare figure { clip-path: inset(0 0 0 var(--split, 50%)); }
+.compare-ui { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.overlay.compare .card { z-index: 2; } /* the divider passes under the card */
+.compare-ui .divider {
+  position: absolute; top: 0; bottom: 0; left: var(--split, 50%);
+  width: 44px; margin-left: -22px; /* wide touch target around a 2px line */
+  pointer-events: auto; cursor: ew-resize; touch-action: none;
+  background: linear-gradient(var(--signal), var(--signal)) center / 2px 100% no-repeat;
+}
+.compare-ui .divider:focus-visible { outline: none; }
+.compare-ui .grip {
+  position: absolute; top: 50%; left: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px;
+  border-radius: 50%; border: 2px solid var(--signal); background: var(--panel);
+  display: grid; place-items: center; color: var(--signal); font-size: 15px;
+}
+.compare-ui .divider:focus-visible .grip { box-shadow: 0 0 0 3px var(--signal-dim); }
+.compare-ui .tag {
+  position: absolute; bottom: 64px; padding: 3px 8px; border-radius: 4px;
+  font: 500 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text); background: rgba(6, 8, 11, 0.8);
+}
+.compare-ui .tag.left { left: 14px; }
+.compare-ui .tag.right { right: 14px; }
+.timeline .btn.icon { width: 30px; height: 30px; padding: 0; }
+.timeline .speed { height: 30px; min-width: 42px; font: 12px var(--mono); }
 /* debug ?diff=1: show |photo − render| */
 .overlay.diff { background: transparent; mix-blend-mode: difference; }
 .overlay.diff .card { display: none; }
@@ -425,6 +452,8 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
   .overlay .card { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 60%; }
   .overlay .card.collapsed { bottom: 10px; }
   .stage.revealed .toolbar { display: none; }
+  .stage.revealed .timeline { bottom: 92px; } /* above the collapsed card */
+  .compare-ui .tag { bottom: 140px; }
   .debug { bottom: 100px; }
 }
 

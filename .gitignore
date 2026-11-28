@@ -8,3 +8,5 @@ dist/
 data/private/
 src/missions/hubble/*.local.json
 data/cache/
+
+.vercel
