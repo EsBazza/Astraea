@@ -155,7 +155,9 @@ No chosen source needs a key. `.env.example` keeps `NASA_API_KEY` only for an op
 - **HLA fitscut** (`hla.stsci.edu/cgi-bin/fitscut.cgi?red=<dataset>&size=N&format=jpeg`) takes about 1 s and sends CORS `*`. The dataset name is the HAP obs_id without its final exposure token.
 - HLA coverage is partial: only 4 of 80 M57 observations had a preview. For missing datasets HLA answers **HTTP 200 with a blank white JPEG** (or 400). Blank previews are detected in the browser by luminance variance on a 32 px copy, and those replays end in the sky instead.
 - `/api/mast?op=list` (newest science images of a field): 18 s for M57 with a cold cache.
-- **ESA/Hubble search** (`esahubble.org/images/?search=`): results are embedded as a JS array in the page and parsed server-side (`api/_esa.js`, shared with `scripts/resolve-esa.mjs`). Ranking is ESA's own.
+- **ESA/Hubble and ESA/Webb search:** runs on our own list, `api/_pictures.js`, made by `scripts/index-pictures.mjs` from the sites' JSON feeds (`/images/d2d/`, 100 pictures a page, with coordinates, telescope, names and description). Only pictures by that telescope with a place on the sky are in it.
+  - The sites' own search pages are not used: `robots.txt` disallows `?search=`, and their result lists don't say which pictures have coordinates.
+  - The sites answer 429 when pages are read quickly (17 of 48 pages at 4 at a time), so nothing may read them in bulk during a visit.
   - A searched picture is registered live, and its observation time is the earliest HST science image of the field in the 4 years before release.
   - Example: the Bubble Nebula (heic1608a) gave 2015-11-22, with an exact Space-Track orbit, about 21 s end to end.
 - `/api/hst-tle` serves the nearest element set from the local Space-Track history (within 3 days). It answers 404 wherever the git-ignored history file is absent, and `.vercelignore` keeps `data/` out of any upload.

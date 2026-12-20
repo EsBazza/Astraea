@@ -192,19 +192,16 @@ describe('/api/mast', () => {
 });
 
 describe('/api/esa', () => {
-  it('lists the pictures of a search that have a place on the sky', async () => {
-    const list = `var images = [{ id: 'heic0515a', title: 'Crab Nebula &amp; friends', width: 3864 }, { id: 'opo9901b', title: 'Hoag\\'s Object', width: 10 }, { id: 'art1', title: 'An artwork' }, { id: 'gone1', title: 'Missing' }];`;
-    const upstream = stubUpstream((url) => {
-      if (url.includes('?search=')) return new Response(list);
-      if (url.includes('gone1')) return new Response('', { status: 404 });
-      return new Response(url.includes('art1') ? '<title>An artwork</title>' : page);
-    });
-    const r = await call(await load('esa'), '/api/esa?op=search&q=crab&site=webb');
-    expect(r.body).toEqual([
-      { id: 'heic0515a', title: 'Crab Nebula & friends' },
-      { id: 'opo9901b', title: "Hoag's Object" },
-    ]);
-    expect(upstream.mock.calls.every(([url]) => url.startsWith('https://esawebb.org/'))).toBe(true);
+  it('searches the pictures that have a place on the sky, without asking ESA', async () => {
+    const upstream = stubUpstream(down);
+    const esa = await load('esa');
+    const webb = await call(esa, '/api/esa?op=search&q=carina&site=webb');
+    expect(webb.status).toBe(200);
+    expect(webb.body.map((p) => p.id)).toContain('weic2205a');
+    const hubble = await call(esa, '/api/esa?op=search&q=Crab%20Nebula');
+    expect(hubble.body[0].title).toMatch(/Crab/);
+    expect((await call(esa, '/api/esa?op=search&q=zzqqxx')).body).toEqual([]);
+    expect(upstream).not.toHaveBeenCalled();
   });
 
   const page = `<title>Crab Nebula | ESA/Hubble</title>

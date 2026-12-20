@@ -1,11 +1,13 @@
-// ESA/Hubble and ESA/Webb picture search and sky registration (their pages send
-// no CORS headers and need parsing, so this runs server-side and is cached).
+// ESA/Hubble and ESA/Webb picture search (in our own list, see _search.js) and sky
+// registration (read from the picture's page, which sends no CORS headers; cached).
 //   GET /api/esa?op=search&q=crab[&site=webb]   -> [{ id, title }]  (placeable pictures only)
 //   GET /api/esa?op=registration&id=heic0515a[&site=webb]
 //       -> { ra, dec, refX, refY, arcsecPerPx, rotationDeg, width, height, title, credit, released }
 import { query, sendJson, sendError, UpstreamError } from './_cache.js';
 import { ESA_ID_RE, isSite } from './_esa.js';
-import { searchPictures, readRegistration } from './_esaPage.js';
+import { readRegistration } from './_esaPage.js';
+import { findPictures } from './_search.js';
+import PICTURES from './_pictures.js';
 
 export default async function handler(req, res) {
   try {
@@ -17,7 +19,7 @@ export default async function handler(req, res) {
     if (op === 'search') {
       const text = (q.get('q') || '').trim();
       if (!text || text.length > 60) throw new UpstreamError('Invalid search', 400);
-      return sendJson(res, 200, await searchPictures(site, text), 86400);
+      return sendJson(res, 200, findPictures(PICTURES[site], text), 86400);
     }
 
     if (op === 'registration') {

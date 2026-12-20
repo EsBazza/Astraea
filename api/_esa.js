@@ -16,8 +16,6 @@ export function esaUrls(esaId, site = 'hubble') {
   };
 }
 
-export const searchUrl = (text, site) => `https://${HOSTS[site]}/images/?search=${encodeURIComponent(text)}`;
-
 const decodeHtml = (s) =>
   s
     .replace(/&amp;/g, '&')
@@ -28,12 +26,6 @@ const decodeHtml = (s) =>
     .replace(/<[^>]+>/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-
-/** The image list embedded in a search/listing page. */
-export function parseSearch(html) {
-  const re = /id: '([a-z0-9]+)',\s*title: '((?:[^'\\]|\\.)*)'/g;
-  return [...html.matchAll(re)].map((m) => ({ id: m[1], title: decodeHtml(m[2].replace(/\\'/g, "'")) }));
-}
 
 /**
  * Sky registration from an image page: its WorldWideTelescope link carries the

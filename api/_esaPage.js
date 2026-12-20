@@ -1,6 +1,6 @@
 // Reading ESA/Hubble and ESA/Webb pages, for the API and the scripts.
 import { cached, upstream, UpstreamError } from './_cache.js';
-import { esaUrls, searchUrl, parseSearch, parsePage, jpegSize } from './_esa.js';
+import { esaUrls, parsePage, jpegSize } from './_esa.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -35,18 +35,5 @@ export function readRegistration(site, id) {
     const size = jpegSize(img);
     if (!size) throw new UpstreamError('Could not read picture size', 502);
     return { value: { ...registration, ...size, title, credit, released } };
-  });
-}
-
-/**
- * Pictures matching a search that can be placed on the sky. The result list
- * doesn't say which have a registration (artworks, spectra and planets don't),
- * so each page is checked.
- */
-export function searchPictures(site, text) {
-  return cached(`esa:search:${site}:${text.toLowerCase()}`, DAY, async () => {
-    const found = parseSearch(await (await upstream(searchUrl(text, site))).text()).slice(0, 48);
-    const usable = await pool(found, 12, (p) => readPage(site, p.id).then((page) => !!page.registration, () => false));
-    return { value: found.filter((_, i) => usable[i]) };
   });
 }

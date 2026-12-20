@@ -78,6 +78,12 @@ node scripts/resolve-webb.mjs              # registration, observation times and
 
 To add a picture, add it to `CURATED` in `src/missions/webb/targets.js` and run the script (about a minute).
 
+## Refreshing the search list
+
+```sh
+node scripts/index-pictures.mjs            # adds new ESA/Hubble and ESA/Webb pictures (a few minutes)
+```
+
 To refresh the Moon-crossing list, run `node scripts/find-epic-transits.mjs`. It scans every EPIC day (about 20 min) and can resume via `data/cache/`.
 
 The Space-Track history (`data/private/`) is downloaded once with `scripts/fetch-hst-history.mjs`. It stays local and out of git (see `docs/FINDINGS.md`).
