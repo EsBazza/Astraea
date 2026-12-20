@@ -52,6 +52,11 @@ const els = {
   quiz: $('quiz'),
   debug: $('debug'),
   empty: $('empty'),
+  intro: $('intro'),
+  emptyHint: $('empty-hint'),
+  nowNote: $('now-note'),
+  start: $('btn-start'),
+  surprise: $('btn-surprise'),
   loading: $('loading'),
   loadingText: $('loading-text'),
   error: $('error'),
@@ -70,6 +75,19 @@ const state = {
   token: 0,
 };
 
+// A deploy replaces the hashed script files, so a page opened just before one
+// can't load the rest of itself. Reload once to get the new version; the URL
+// holds the selection. (Not again within a minute, in case it isn't a deploy.)
+window.addEventListener('vite:preloadError', () => {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem('reloadedAt') || 0) < 60000) return;
+    sessionStorage.setItem('reloadedAt', String(Date.now()));
+  } catch {
+    return; // no storage to remember the attempt: don't risk a reload loop
+  }
+  location.reload();
+});
+
 let scene = null;
 // three.js + the scene load in parallel with the gallery (separate chunk).
 const scenePromise = import('./scene/createScene.js')
@@ -86,6 +104,26 @@ const overlay = createOverlay(els.overlay, {
 function setLoading(text) {
   els.loading.hidden = !text;
   if (text) els.loadingText.textContent = text;
+}
+
+let introduced = false; // the introduction is for arriving, not for every change of tab
+/** Nothing selected: the live Earth, with the introduction or a short hint over it. */
+function showEmptyStage() {
+  if (state.photoId || state.mode !== 'idle') return;
+  setLoading(null);
+  els.intro.hidden = introduced;
+  els.emptyHint.hidden = !introduced;
+  els.emptyHint.textContent = state.mission.quiz
+    ? 'Pick a picture, then find it on the sky.'
+    : state.mission.query.requireQuery && !(state.query && state.query.q)
+      ? 'Search for a target to see images of it.'
+      : 'Select an image to replay how it was taken.';
+  els.empty.hidden = false;
+  if (!scene) return; // called again once it has loaded
+  scene.showIdle({ still: reducedMotion }).then(
+    () => (els.nowNote.hidden = false),
+    (err) => console.warn('Idle view unavailable', err),
+  );
 }
 
 function showError(message, retry) {
@@ -118,7 +156,8 @@ function showError(message, retry) {
   els.error.hidden = false;
 }
 
-function syncUrl() {
+/** @param {string} [opening] a linked image that is about to be selected */
+function syncUrl(opening) {
   const p = new URLSearchParams();
   p.set('mission', state.mission.id);
   if (state.query && state.query.date) p.set('date', state.query.date);
@@ -129,7 +168,7 @@ function syncUrl() {
     p.set('lon', String(state.query.lon));
     p.set('place', state.query.place);
   }
-  if (state.photoId) p.set('photo', state.photoId);
+  if (state.photoId || opening) p.set('photo', state.photoId || opening);
   if (DEBUG) p.set('debug', '1');
   history.replaceState(null, '', `${location.pathname}?${p}`);
 }
@@ -401,10 +440,15 @@ async function selectMission(id, { date, photo, q, observer } = {}) {
   showError(null); // its Retry belongs to the previous mission
   els.hud.hidden = true;
   els.debug.hidden = true;
-  els.empty.hidden = false;
-  setLoading(null);
+  els.empty.hidden = true;
   setMode('idle');
-  renderMissionPicker(els.picker, MISSIONS, state.mission.id, (mid) => mid !== state.mission.id && selectMission(mid));
+  if (photo) setLoading('Loading'); // a linked image: go straight to it
+  else showEmptyStage();
+  renderMissionPicker(els.picker, MISSIONS, state.mission.id, (mid) => {
+    if (mid === state.mission.id) return;
+    introduced = true;
+    selectMission(mid);
+  });
   els.controls.replaceChildren();
   els.notable.hidden = true;
   els.timeline.hidden = true;
@@ -451,16 +495,18 @@ async function selectMission(id, { date, photo, q, observer } = {}) {
     await loadPhotos({ autoSelect: photo });
   } catch (err) {
     renderMessage(els.gallery, `Could not load ${state.mission.label} data: ${err.message}`, () => selectMission(id, { date, photo, q, observer }));
+    showEmptyStage();
   }
 }
 
 async function loadPhotos({ autoSelect } = {}) {
   const mission = state.mission;
   const query = state.query;
-  syncUrl();
+  syncUrl(autoSelect);
   if (mission.query.requireQuery && !query.q) {
     state.photos = [];
     renderMessage(els.gallery, mission.query.emptyLabel || 'Search to list images.');
+    showEmptyStage();
     return;
   }
   let ticker = null;
@@ -490,8 +536,14 @@ async function loadPhotos({ autoSelect } = {}) {
     });
     setupTimeline();
     if (autoSelect && photos.some((p) => p.id === autoSelect)) selectPhoto(autoSelect);
+    else {
+      syncUrl(); // a linked image that isn't in the list
+      showEmptyStage();
+    }
   } catch (err) {
+    if (state.mission !== mission || state.query !== query) return;
     renderMessage(els.gallery, `Could not load the list: ${err.message}`, () => loadPhotos({ autoSelect }));
+    showEmptyStage();
   }
 }
 
@@ -507,6 +559,7 @@ function setupTimeline() {
 
 // ---------- replay flow ----------
 async function selectPhoto(photoId, { fly = true } = {}) {
+  introduced = true;
   if (state.mission.quiz) return startQuizRound(photoId);
   if (fly) stopLive();
   hidePick();
@@ -699,6 +752,11 @@ function explore() {
 }
 
 // ---------- events ----------
+els.start.addEventListener('click', () => selectMission('hubble', { photo: 'pillars' }));
+els.surprise.addEventListener('click', async () => {
+  const pictures = await getMission('hubble').listPhotos({});
+  selectMission('hubble', { photo: pictures[Math.floor(Math.random() * pictures.length)].id });
+});
 els.replay.addEventListener('click', replay);
 els.skip.addEventListener('click', skip);
 els.explore.addEventListener('click', explore);
@@ -734,7 +792,12 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-scenePromise.then((s) => s.onTap(onSkyTap)).catch(() => {});
+scenePromise
+  .then((s) => {
+    s.onTap(onSkyTap);
+    if (!els.empty.hidden) showEmptyStage();
+  })
+  .catch(() => {});
 
 scenePromise.catch((err) => {
   console.error(err);

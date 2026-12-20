@@ -90,7 +90,16 @@
         <div id="debug" class="debug" hidden></div>
 
         <div id="empty" class="empty">
-          <p>Select an image to replay how it was taken.</p>
+          <div id="intro" class="intro">
+            <h2>Watch how real space photos were taken</h2>
+            <p>Each one is replayed in 3D, from the spacecraft’s point of view.</p>
+            <div class="actions">
+              <button type="button" id="btn-start" class="btn primary">Watch the Pillars of Creation</button>
+              <button type="button" id="btn-surprise" class="btn">Surprise me</button>
+            </div>
+          </div>
+          <p id="empty-hint" hidden></p>
+          <p class="now-note" id="now-note" hidden>Earth, lit as it is right now</p>
         </div>
 
         <div id="loading" class="loading" hidden>

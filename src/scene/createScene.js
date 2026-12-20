@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { j2000ToThree, threeToJ2000, gmstRad, skyPatchBasis, raySphere } from '../math/frames.js';
+import { sunPositionKm } from '../math/astro.js';
 import { createEarth } from './earth.js';
 import { createSky, label, makeRingTexture } from './sky.js';
 import { createSunMoon } from './sunMoon.js';
@@ -409,13 +410,23 @@ export async function createScene(container) {
     scene.add(dynamic);
   }
 
+  /** Remove the Earth-fixed markers and tracks of the previous observation. */
+  function clearMarkers(earth) {
+    earth.fixed.children.filter((c) => c.userData.marker).forEach((c) => {
+      earth.fixed.remove(c);
+      c.traverse((o) => o.isCSS2DObject && o.element.remove());
+    });
+  }
+
   /**
    * Render an observation. Returns diagnostics for the UI.
    * @param {import('../missions/types.js').Observation} obs
    * @param {import('../missions/types.js').Mission} mission
    */
   async function show(obs, mission) {
+    stageToken++;
     const w = await getWorld(obs.extras.scale);
+    idle = null;
     leaveSkyOnly();
     useWorld(w);
     const { preset, earth, sky, sunMoon } = w;
@@ -465,10 +476,7 @@ export async function createScene(container) {
     sky.setTarget(visual.kind === 'line' && !noPointing ? pointing.dir : null, obs.extras.target);
 
     // Photo-center marker (Earth-fixed) when the mission knows it
-    earth.fixed.children.filter((c) => c.userData.marker).forEach((c) => {
-      earth.fixed.remove(c);
-      c.traverse((o) => o.isCSS2DObject && o.element.remove());
-    });
+    clearMarkers(earth);
     const annotations = noPointing ? [] : [visual.group];
     // The orbit around the moment (inertial, so it is drawn in space, not on Earth)
     const track = obs.extras.orbitTrack;
@@ -820,6 +828,51 @@ export async function createScene(container) {
     world.sky.group.add(skyArcLine);
   }
 
+  // ---------- Nothing selected: Earth as it is lit right now, slowly turning ----------
+  let idle = null; // { azimuth: radians from the Sun's side, still: boolean, t0: ms }
+  let stageToken = 0; // whichever of show / showSkyOnly / showIdle was asked for last wins
+  async function showIdle({ still = false } = {}) {
+    if (idle) return;
+    const token = ++stageToken;
+    const w = await getWorld('LEO');
+    if (token !== stageToken) return;
+    stopAnim();
+    leaveSkyOnly();
+    useWorld(w);
+    current = null;
+    resetDynamic();
+    clearMarkers(w.earth);
+    w.earth.clearPhoto();
+    w.earth.group.visible = true;
+    w.sky.setLayers([]);
+    w.sky.setBodies([]);
+    w.sky.setMarkers([]);
+    w.sky.setTarget(null);
+    const now = new Date();
+    const sunDir = w.sunMoon.update(sunPositionKm(now));
+    w.earth.setGmst(gmstRad(now));
+    w.earth.setSunDir(sunDir);
+    w.sky.setSun(sunDir);
+    setLabels(false);
+    controls.enabled = false;
+    atPov = false;
+    idle = { azimuth: Math.atan2(sunDir.x, sunDir.z), still, t0: performance.now() };
+  }
+  /** Swing between the two edges of the day side; Earth sits right of centre, beside the text. */
+  function idleCamera() {
+    const R = world.earth.radius;
+    const t = idle.still ? 0 : (performance.now() - idle.t0) / 1000;
+    const az = idle.azimuth + 1.2 * Math.sin(0.8 + t * 0.03);
+    const dist = R * 3.6;
+    camera.position.set(Math.sin(az), 0.3, Math.cos(az)).normalize().multiplyScalar(dist);
+    const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
+    camera.fov = 38;
+    const halfWidth = Math.tan((camera.fov * Math.PI) / 360) * dist * camera.aspect;
+    camera.up.copy(UP);
+    camera.lookAt(right.multiplyScalar(-halfWidth * 0.45));
+    camera.updateProjectionMatrix();
+  }
+
   // ---------- Sky-only view (the quiz): stand at Earth's centre and look around ----------
   let skyOnly = false;
   function lookFromCenter(dirThree) {
@@ -828,7 +881,9 @@ export async function createScene(container) {
     camera.lookAt(controls.target);
   }
   async function showSkyOnly() {
+    stageToken++;
     const w = await getWorld('LEO');
+    idle = null;
     useWorld(w);
     stopAnim();
     current = null;
@@ -894,6 +949,7 @@ export async function createScene(container) {
   function frame() {
     clock.getDelta();
     if (controls.enabled) controls.update();
+    if (idle) idleCamera();
     if (world) {
       world.sky.update(camera);
       world.earth.syncAtmosphere();
@@ -958,6 +1014,7 @@ export async function createScene(container) {
     markSky,
     skyArc,
     showSkyOnly,
+    showIdle,
     aimAt,
     get skyOnly() {
       return skyOnly;

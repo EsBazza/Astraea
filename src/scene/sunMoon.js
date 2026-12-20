@@ -25,11 +25,16 @@ export function createSunMoon(kmPerUnit) {
     // spacecraft models, must not fill in the Moon's night side)
     new THREE.MeshLambertMaterial({ color: 0x9a948c }),
   );
-  new THREE.TextureLoader().load('/textures/planets/moon.jpg', (tex) => {
-    tex.colorSpace = THREE.SRGBColorSpace;
-    moon.material.map = tex;
-    moon.material.needsUpdate = true;
-  });
+  let mapRequested = false; // 1 MB, so only fetched once the Moon is in a scene
+  function loadMap() {
+    if (mapRequested) return;
+    mapRequested = true;
+    new THREE.TextureLoader().load('/textures/planets/moon.jpg', (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      moon.material.map = tex;
+      moon.material.needsUpdate = true;
+    });
+  }
   moon.visible = false;
   const moonLabel = label('Moon', 'label-moon');
   moon.add(moonLabel);
@@ -50,6 +55,7 @@ export function createSunMoon(kmPerUnit) {
         sunLight.target.position.set(0, 0, 0);
       }
       if (moonKm) {
+        loadMap();
         moon.position.copy(j2000ToThree(moonKm).multiplyScalar(1 / kmPerUnit));
         // tidally locked: the map's longitude 0 (+X) faces Earth (libration ignored)
         moon.lookAt(0, 0, 0);
