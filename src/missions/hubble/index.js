@@ -2,7 +2,7 @@
 // default, any picture via search), MAST observation times, Hubble's orbit.
 import { dateToMjd, mjdToDate } from '../../math/basic.js';
 import { sunPositionKm } from '../../math/astro.js';
-import { surveyLayer, prefetchLayer } from '../../data/hips.js';
+import { pictureLayers, prefetchLayer } from '../../data/hips.js';
 import { getJson } from '../http.js';
 import { TARGETS, esaUrls } from './targets.js';
 import { hubbleAt, fmtUtc, fmtRa, fmtDec } from './orbit.js';
@@ -28,28 +28,7 @@ async function queryMast(t) {
   return r.earliest ? { ...r.earliest, inWindow: false } : null;
 }
 
-/** The picture as a registered sky layer, plus a wider survey cutout under it. */
-function skyLayers(t) {
-  const imageFovDeg = (Math.max(t.width, t.height) * t.arcsecPerPx) / 3600;
-  const surveyFov = Math.min(8, Math.max(0.25, imageFovDeg * 4));
-  return [
-    surveyLayer(t.ra, t.dec, surveyFov),
-    {
-      kind: 'image',
-      url: esaUrls(t.esaId).screen,
-      ra: t.ra,
-      dec: t.dec,
-      refX: t.refX,
-      refY: t.refY,
-      arcsecPerPx: t.arcsecPerPx,
-      rotationDeg: t.rotationDeg,
-      width: t.width,
-      height: t.height,
-      feather: 0.03,
-      credit: t.credit,
-    },
-  ];
-}
+const skyLayers = (t) => pictureLayers(t, esaUrls(t.esaId).screen);
 
 /** Build the Observation for a registered picture `t` observed by MAST record `obs`. */
 async function buildObservation(photoId, t, obs, preTle, extraNotes = []) {

@@ -6,6 +6,9 @@ Pick a NASA photo and watch a 3D replay of how it was taken. The app shows the s
   - The photo is projected onto the 3D globe, and the day slider becomes a real-cloud time-lapse.
   - Moon crossings are flagged.
 - **Hubble**: 44 curated ESA/Hubble pictures, or search all of them. Each zooms from a sky survey into the picture at its true place on the sky.
+- **Webb**: curated ESA/Webb pictures, starting at Earth and travelling out to where Webb was, about 1.5 million km away.
+  - Its position is the tracked one from NASA/JPL Horizons, and its sunshield faces the Sun as it has to.
+  - Where Hubble photographed the same object, "Compare with Hubble" puts both pictures on the sky with a divider to drag.
 - **Hubble archive**: type a target to list Hubble Legacy Archive images of it, then replay any one at its exact time and pointing.
 - **Planets**: the Sun, Moon and planets through a telescope from any place and time.
   - Positions, phases, sizes, spin axes, Saturn's rings and Jupiter's moons are computed for that moment.
@@ -33,6 +36,7 @@ npm run build      # static build in dist/
 Useful URLs:
 - `?mission=dscovr&date=2024-01-19&photo=epic_1b_20240119002713`
 - `?mission=hubble&photo=pillars`
+- `?mission=webb&photo=pillars`
 - `&debug=1` adds the pointing validation readout, including "Validate 5 dates"
 
 No API key is needed. `.env.example` lists `NASA_API_KEY` only for an optional api.nasa.gov fallback.
@@ -63,10 +67,18 @@ node scripts/resolve-hubble.mjs lagoon     # just some, merged into the JSON
 node scripts/pick-hst-tles.mjs             # historical orbits (needs the local Space-Track history)
 ```
 
+## Refreshing Webb data
+
+```sh
+node scripts/resolve-webb.mjs              # registration, observation times and positions
+```
+
+To add a picture, add it to `CURATED` in `src/missions/webb/targets.js` and run the script. MAST's answers are kept in `data/cache/webb-mast.json`, so only new pictures are looked up.
+
 To refresh the Moon-crossing list, run `node scripts/find-epic-transits.mjs`. It scans every EPIC day (about 20 min) and can resume via `data/cache/`.
 
 The Space-Track history (`data/private/`) is downloaded once with `scripts/fetch-hst-history.mjs`. It stays local and out of git (see `docs/FINDINGS.md`).
 
 ## Credits
 
-The NASA EPIC team (DSCOVR); ESA/Hubble & NASA pictures (CC BY 4.0, full credit shown per picture); the Hubble Legacy Archive; NASA/SDO via Helioviewer; Solar System Scope textures (CC BY 4.0); astronomy-engine (MIT); DSS2 survey cutouts via CDS hips2fits; MAST at STScI; CelesTrak; NASA 3D Resources; NASA Blue Marble via the three.js examples; d3-celestial by Olaf Frohn (BSD-3-Clause, Hipparcos data). This is not an official NASA product.
+The NASA EPIC team (DSCOVR); ESA/Hubble & NASA pictures (CC BY 4.0, full credit shown per picture); ESA/Webb, NASA & CSA pictures (CC BY 4.0, full credit shown per picture); NASA/JPL Horizons; the Hubble Legacy Archive; NASA/SDO via Helioviewer; Solar System Scope textures (CC BY 4.0); astronomy-engine (MIT); DSS2 survey cutouts via CDS hips2fits; MAST at STScI; CelesTrak; NASA 3D Resources; NASA Blue Marble via the three.js examples; d3-celestial by Olaf Frohn (BSD-3-Clause, Hipparcos data). This is not an official NASA product.

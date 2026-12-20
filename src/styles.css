@@ -64,7 +64,7 @@ a:hover { text-decoration-color: var(--signal); }
 
 .missions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
 }
@@ -79,8 +79,8 @@ a:hover { text-decoration-color: var(--signal); }
   cursor: pointer;
   transition: color 160ms ease, border-color 160ms ease;
 }
-.mission-tab:not(:nth-child(3n + 1)) { border-left: 1px solid var(--rule); }
-.mission-tab:nth-child(n + 4) { border-top: 1px solid var(--rule); }
+.mission-tab:not(:nth-child(4n + 1)) { border-left: 1px solid var(--rule); }
+.mission-tab:nth-child(n + 5) { border-top: 1px solid var(--rule); }
 .mission-tab[aria-selected='true'] { color: var(--text); border-bottom-color: var(--signal); }
 @media (hover: hover) and (pointer: fine) {
   .mission-tab:hover { color: var(--text); }
@@ -475,12 +475,16 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
 .card dd { margin: 0; font: 12px/1.45 var(--mono); overflow-wrap: anywhere; }
 .card .caption { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
 .card .note { margin: 12px 0 0; }
-.card .actions { display: flex; align-items: center; gap: 6px; padding: 12px 12px 12px 16px; border-top: 1px solid var(--rule); }
+.card .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 12px 12px 16px; border-top: 1px solid var(--rule); }
 .card .actions .spacer { flex: 1; }
 .card.collapsed { bottom: auto; }
 .card.collapsed .card-body,
 .card.collapsed .actions { display: none; }
 .card.collapsed .card-head { border-bottom: 0; }
+/* the comparison stays in reach on a collapsed card */
+.card.collapsed.has-comparison .actions,
+.overlay.compare .card.collapsed .actions { display: flex; }
+.card.collapsed .actions > :not(.btn-compare) { display: none; }
 
 /* ---------- Debug ---------- */
 .debug {

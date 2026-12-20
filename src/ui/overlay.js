@@ -28,7 +28,7 @@ function button(label, className, onClick) {
   return b;
 }
 
-export function createOverlay(root, { onReplay, onExplore, onCompare }) {
+export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit }) {
   let pending = null; // Promise<HTMLImageElement|null>
   let obsShown = null;
   // Compare: the photo is clipped at a divider so the 3D view shows beside it.
@@ -41,14 +41,23 @@ export function createOverlay(root, { onReplay, onExplore, onCompare }) {
     root.style.setProperty('--split', `${split}%`);
     const d = root.querySelector('.compare-ui .divider');
     if (d) d.setAttribute('aria-valuenow', String(Math.round(split)));
+    onSplit && onSplit(split / 100);
+  }
+  /** What is on either side of the divider, and the button that brings it up. */
+  function sides(obs) {
+    const c = obs && obs.extras.comparison;
+    return c
+      ? { left: c.label, right: c.ownLabel, divider: `Divider between the ${c.label} and ${c.ownLabel} pictures`, button: `Compare with ${c.label}` }
+      : { left: '3D model', right: 'Real photo', divider: 'Divider between the 3D model and the photo', button: 'Compare' };
   }
 
   function compareUi() {
+    const names = sides(obsShown);
     const ui = el('div', 'compare-ui');
     const divider = el('div', 'divider');
     divider.tabIndex = 0;
     divider.setAttribute('role', 'slider');
-    divider.setAttribute('aria-label', 'Divider between the 3D model and the photo');
+    divider.setAttribute('aria-label', names.divider);
     divider.setAttribute('aria-valuemin', '0');
     divider.setAttribute('aria-valuemax', '100');
     divider.setAttribute('aria-valuenow', String(Math.round(split)));
@@ -70,7 +79,7 @@ export function createOverlay(root, { onReplay, onExplore, onCompare }) {
       e.preventDefault();
       e.stopPropagation(); // the arrows would otherwise also move the day slider
     });
-    ui.append(el('span', 'tag left', '3D model'), el('span', 'tag right', 'Real photo'), divider);
+    ui.append(el('span', 'tag left', names.left), el('span', 'tag right', names.right), divider);
     return ui;
   }
 
@@ -87,7 +96,7 @@ export function createOverlay(root, { onReplay, onExplore, onCompare }) {
     }
     const b = root.querySelector('.btn-compare');
     if (b) {
-      b.textContent = on ? 'Done' : 'Compare';
+      b.textContent = on ? 'Done' : sides(obsShown).button;
       b.setAttribute('aria-pressed', String(on));
     }
     onCompare && onCompare(on);
@@ -96,6 +105,7 @@ export function createOverlay(root, { onReplay, onExplore, onCompare }) {
   function card(obs, imgOk) {
     const c = el('section', 'card');
     c.setAttribute('aria-label', 'Image details');
+    c.classList.toggle('has-comparison', !!obs.extras.comparison);
 
     // head: instrument, target, collapse
     const head = el('div', 'card-head');
@@ -144,9 +154,12 @@ export function createOverlay(root, { onReplay, onExplore, onCompare }) {
       setTimeout(() => (share.textContent = 'Share'), 1600);
     });
     actions.append(button('Replay', 'btn primary', onReplay), button('Free look', 'btn', onExplore));
-    if (imgOk && obs.extras.revealMode !== 'sky' && obs.extras.surfacePhoto) {
-      const cmp = button(comparing ? 'Done' : 'Compare', 'btn btn-compare', () => setComparing(!comparing));
-      cmp.title = 'Drag a divider between the 3D model and the real photo';
+    const { comparison } = obs.extras;
+    if (comparison || (imgOk && obs.extras.revealMode !== 'sky' && obs.extras.surfacePhoto)) {
+      const cmp = button(comparing ? 'Done' : sides(obs).button, 'btn btn-compare', () => setComparing(!comparing));
+      cmp.title = comparison
+        ? `Drag a divider between ${comparison.label}’s picture and ${comparison.ownLabel}’s`
+        : 'Drag a divider between the 3D model and the real photo';
       cmp.setAttribute('aria-pressed', String(comparing));
       actions.append(cmp);
     }
@@ -224,6 +237,10 @@ export function createOverlay(root, { onReplay, onExplore, onCompare }) {
       root.replaceChildren();
       pending = null;
       obsShown = null;
+    },
+    /** Leave the comparison (its picture could not be loaded). */
+    stopComparing() {
+      if (comparing) setComparing(false);
     },
     get observation() {
       return obsShown;

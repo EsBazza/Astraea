@@ -34,6 +34,18 @@ export function surveyLayer(ra, dec, fovDeg, px = 1024) {
   };
 }
 
+/** A registered picture as a sky layer. `t` is its registration (see api/_esa.js). */
+export function pictureLayer(t, url) {
+  const { ra, dec, refX, refY, arcsecPerPx, rotationDeg, width, height, credit } = t;
+  return { kind: 'image', url, ra, dec, refX, refY, arcsecPerPx, rotationDeg, width, height, feather: 0.03, credit };
+}
+
+/** The picture, plus a wider survey cutout under it. */
+export function pictureLayers(t, url) {
+  const imageFovDeg = (Math.max(t.width, t.height) * t.arcsecPerPx) / 3600;
+  return [surveyLayer(t.ra, t.dec, Math.min(8, Math.max(0.25, imageFovDeg * 4))), pictureLayer(t, url)];
+}
+
 /** Warm the browser/server cache for a layer (fire and forget). */
 export function prefetchLayer(layer) {
   if (!layer || !layer.url) return;

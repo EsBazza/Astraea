@@ -82,6 +82,8 @@ Predicted sub-satellite longitude = RA(satellite) − GMST(t), compared with `ce
 | DSCOVR | `Deep Space Climate Observatory (DSCOVR) (Triana)/…(Triana).glb` | 112 KB | **exists**, a real model |
 | Hubble | `Hubble Space Telescope (A)/Hubble Space Telescope (A).glb` | 1.7 MB | **exists**, use this one |
 | Hubble | `Hubble Space Telescope (B)/….glb` | 5.1 MB | exists, over the 3 MB budget |
+| Webb | `James Webb Space Telescope (B)/….glb` | 1.0 MB | **exists**, use this one (a single mesh) |
+| Webb | `James Webb Space Telescope (A)/….glb` | 4.7 MB | exists, but 1,600 separate meshes |
 
 - Body axes are unknown until each model is inspected (M3 and M5); each gets a fixed correction quaternion.
 - Credit: NASA 3D Resources, in the footer.
@@ -171,6 +173,15 @@ No chosen source needs a key. `.env.example` keeps `NASA_API_KEY` only for an op
 - The SIAP endpoint (`hla.stsci.edu/cgi-bin/hlaSIAP.cgi?pos=ra,dec&size=deg&imagetype=best`) answers in about 9 s with each image's dataset, start time (UTC), fitscut preview URL and WCS (crval, crpix, CD matrix, naxis).
 - fitscut accepts `zoom` to scale the whole image; 0.1 gives a 215 px thumbnail in about 2.5 s.
 - No-data areas are painted pure white. They always touch the image border, so a flood fill from the edges removes them without eating white nebula cores.
+
+### James Webb (Webb tab)
+- **Position:** JPL Horizons (`ssd.jpl.nasa.gov/api/horizons.api`, `COMMAND='-170'`, `CENTER='500@399'`, `REF_PLANE='FRAME'`) gives geocentric ICRF vectors for a list of MJD times in one request, in about a second. Past positions are the reconstructed, as-flown trajectory. No key needed, and nothing restricts republishing them the way Space-Track does.
+- **Pictures:** esawebb.org pages have the same layout as esahubble.org, including the WorldWideTelescope registration, so `api/_esa.js` parses both. About half of the listed pictures have a registration. They also list the release date and the wavelengths used.
+- **Observation time:** MAST, `obs_collection = JWST`, looked up ahead of time by `scripts/resolve-webb.mjs`. Answers take from 10 s to several minutes and often time out, whether by cone search or by ranges on `s_ra`/`s_dec`.
+  - The earliest image of a field is often from another programme (it was for the Sombrero, M82, Centaurus A and the Cat's Paw). The script instead takes the programme, before the release date, whose filters match the picture's wavelengths best.
+  - Programmes can tie, as for Pandora's Cluster and the Sombrero; `programme` in `targets.js` settles it. If a tie is left, the card says the time may be off.
+- **Orientation:** in the model the mirror faces +Z and the sunshield's hot side -Y. Webb's roll is fixed by the Sun, so the tab points -Y at the Sun as far as the target allows.
+- **Check on the dates:** Webb can only observe 85–135° from the Sun. `webb.test.js` holds every picture's time, position and target to that.
 
 ### Space-Track.org (historical Hubble TLEs)
 Read from space-track.org/documentation (2026-11-28). The full user agreement and the REST rules pages are behind login and were only partly readable.

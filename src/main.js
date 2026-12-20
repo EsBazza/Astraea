@@ -96,8 +96,21 @@ const scenePromise = import('./scene/createScene.js')
 const overlay = createOverlay(els.overlay, {
   onReplay: () => replay(),
   onExplore: () => explore(),
-  // comparing against the photo projected on the globe would show the photo twice
-  onCompare: (on) => scene && scene.setSurfacePhoto(on ? false : els.photo.checked),
+  onCompare: async (on) => {
+    const current = scene && scene.current;
+    if (!current) return;
+    if (!current.obs.extras.comparison) {
+      // comparing against the photo projected on the globe would show the photo twice
+      scene.setSurfacePhoto(on ? false : els.photo.checked);
+      return;
+    }
+    showError(null); // from an earlier try
+    const ok = await scene.compareSky(on);
+    if (ok || !on || scene.current !== current) return;
+    overlay.stopComparing();
+    showError(`${current.obs.extras.comparison.label}’s picture could not be loaded.`);
+  },
+  onSplit: (split) => scene && scene.setDivider(split),
 });
 
 // ---------- helpers ----------

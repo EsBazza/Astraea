@@ -53,18 +53,21 @@ function buildPatchGeometry(layer, radius) {
 
 const patchVS = `#include <common>
 #include <logdepthbuf_pars_vertex>
-varying vec2 vUv;
+varying vec2 vUv; varying vec4 vClip;
 void main() {
   vUv = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vClip = gl_Position;
   #include <logdepthbuf_vertex>
 }`;
+// `part`: 0 = all of it, -1 / 1 = only left / right of the divider at `split` (0..1 across the view)
 const patchFS = `#include <common>
 #include <logdepthbuf_pars_fragment>
-uniform sampler2D map; uniform float opacity; uniform float feather;
-varying vec2 vUv;
+uniform sampler2D map; uniform float opacity; uniform float feather; uniform float part; uniform float split;
+varying vec2 vUv; varying vec4 vClip;
 void main() {
   #include <logdepthbuf_fragment>
+  if ((vClip.x / vClip.w * 0.5 + 0.5 - split) * part < 0.0) discard;
   vec4 c = texture2D(map, vUv);
   float e = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
   float a = feather > 0.0 ? smoothstep(0.0, feather, e) : 1.0;
@@ -247,6 +250,40 @@ export async function createSky(radius) {
   const texLoader = new THREE.TextureLoader().setCrossOrigin('anonymous');
   let layerToken = 0;
 
+  // A second picture of the same place, shown left of a divider when asked for
+  const divider = { split: { value: 0.5 }, on: false };
+  let comparison = null; // { mesh, loading: Promise<boolean>|null }
+  function patchMesh(layer, depth, renderOrder) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        map: { value: null },
+        opacity: { value: 0 },
+        feather: { value: layer.feather ?? 0.02 },
+        part: { value: 0 },
+        split: divider.split,
+      },
+      vertexShader: patchVS,
+      fragmentShader: patchFS,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      // black-background images (e.g. the Sun) add light instead of covering the sky
+      blending: layer.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    });
+    const mesh = new THREE.Mesh(buildPatchGeometry(layer, radius * depth), mat);
+    mesh.renderOrder = renderOrder;
+    mesh.frustumCulled = false;
+    mesh.userData.layer = layer;
+    layerGroup.add(mesh);
+    return mesh;
+  }
+  function applyDivider() {
+    for (const m of layerGroup.children) {
+      if (m.userData.layer.kind === 'image') m.material.uniforms.part.value = divider.on ? 1 : 0;
+    }
+    if (comparison) comparison.mesh.visible = divider.on;
+  }
+
   let imageOpacity = 1; // debug: see the survey through the picture
 
   // Solar-system bodies "at infinity": each body system is scaled so it sits
@@ -337,6 +374,8 @@ void main() {
   const bodyLoader = new THREE.TextureLoader();
 
   function clearLayers() {
+    comparison = null;
+    divider.on = false;
     for (const m of [...layerGroup.children]) {
       layerGroup.remove(m);
       m.geometry.dispose();
@@ -429,26 +468,8 @@ void main() {
       clearLayers();
       return Promise.all(
         layers.map(async (layer, i) => {
-          const mat = new THREE.ShaderMaterial({
-            uniforms: {
-              map: { value: null },
-              opacity: { value: 0 },
-              feather: { value: layer.feather ?? 0.02 },
-            },
-            vertexShader: patchVS,
-            fragmentShader: patchFS,
-            transparent: true,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-            // black-background images (e.g. the Sun) add light instead of covering the sky
-            blending: layer.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-          });
           // later layers slightly closer, so they draw over earlier ones and over the stars
-          const mesh = new THREE.Mesh(buildPatchGeometry(layer, radius * (0.99 - i * 0.002)), mat);
-          mesh.renderOrder = -8 + i;
-          mesh.frustumCulled = false;
-          mesh.userData.layer = layer;
-          layerGroup.add(mesh);
+          const mat = patchMesh(layer, 0.99 - i * 0.002, -8 + i).material;
           try {
             let tex;
             if (layer.keyWhite) {
@@ -480,6 +501,60 @@ void main() {
           }
         }),
       );
+    },
+    /**
+     * Show `layer` left of a divider and the picture right of it; null goes back
+     * to the picture alone. The layer is loaded the first time it is asked for.
+     * @returns {Promise<boolean>} false when the other picture could not be loaded
+     */
+    async compareWith(layer) {
+      if (!layer) {
+        divider.on = false;
+        applyDivider();
+        return true;
+      }
+      divider.on = true;
+      if (!comparison) {
+        const token = layerToken;
+        const mesh = patchMesh(layer, 0.983, -5);
+        const u = mesh.material.uniforms;
+        u.part.value = -1;
+        const mine = { mesh };
+        comparison = mine;
+        mine.loading = texLoader.loadAsync(layer.url).then(
+          (tex) => {
+            if (token !== layerToken) {
+              tex.dispose();
+              return true;
+            }
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = 8;
+            u.map.value = tex;
+            u.opacity.value = 1;
+            return true;
+          },
+          (err) => {
+            console.warn('Comparison picture failed to load', layer.url, err);
+            if (comparison !== mine) return true;
+            layerGroup.remove(mesh);
+            mesh.geometry.dispose();
+            mesh.material.dispose();
+            comparison = null; // asked for again next time
+            divider.on = false;
+            applyDivider();
+            return false;
+          },
+        );
+      }
+      // the picture stays whole until there is something to show beside it
+      const { loading } = comparison;
+      const ok = await loading;
+      applyDivider();
+      return ok;
+    },
+    /** Divider position, 0..1 across the view. */
+    setDivider(split) {
+      divider.split.value = split;
     },
     /** Alignment check: blend the picture over the survey (0..1). */
     setImageOpacity(k) {

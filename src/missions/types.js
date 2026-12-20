@@ -18,6 +18,7 @@
  * @property {number[]} [bodyUp]     a body axis perpendicular to the boresight (for model roll)
  * @property {number} [ra]           degrees (radec)
  * @property {number} [dec]          degrees (radec)
+ * @property {number[]} [up]         J2000 direction the model's up axis leans to (radec; default celestial north)
  */
 
 /**
@@ -33,6 +34,7 @@
  *   scale: 'L1'|'LEO', sun?: number[], moon?: number[], centroid?: {lat:number, lon:number},
  *   target?: string, instrument?: string, satelliteName: string, fovDeg: number,
  *   imageUrl: string, imageFullUrl?: string, imageCaption?: string,
+ *   earthIntro?: boolean, comparison?: { label: string, ownLabel: string, layer: object },
  *   metadata: [string, string][]
  * }} extras
  */

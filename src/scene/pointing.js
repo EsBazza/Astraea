@@ -44,8 +44,8 @@ export function resolvePointing(obs, model) {
     dirJ2000 = obs.satellitePosition.map((v) => -v);
   }
   const dir = j2000ToThree(dirJ2000).normalize();
-  // Keep the model's up axis toward celestial north (Three +Y) where possible.
-  const up = Math.abs(dir.y) > 0.98 ? [1, 0, 0] : Y;
+  // The model's up axis: as given, else toward celestial north (Three +Y) where possible.
+  const up = p.up ? j2000ToThree(p.up).toArray() : Math.abs(dir.y) > 0.98 ? [1, 0, 0] : Y;
   const modelQuat = axisCorrection(model.forward, model.up, dir.toArray(), up);
   return { dirJ2000, dir, modelQuat };
 }

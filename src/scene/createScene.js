@@ -16,12 +16,16 @@ import gsap from 'gsap';
 
 /** Scene scale presets (scene config, chosen by the observation's extras.scale). */
 export const PRESETS = {
+  // near: not smaller than this. The sky is drawn close to the far plane in
+  //   32-bit floats, and with a tiny near distance rounding pushes bits of it
+  //   beyond that plane, leaving holes in the pictures (createScene.test.js).
   // overview 'earth': start close to Earth and pull back out to the spacecraft
   //   (needed at L1, where Earth is a dot once both are in frame).
   // overview 'span': frame Earth and spacecraft together (LEO).
-  L1: { kmPerUnit: 1000, modelSize: 40, skyRadius: 4e5, near: 0.05, far: 1e6, overview: 'earth', overviewCenter: 0.5 },
+  // Used for both Lagrange points: L1 (DSCOVR) and L2 (Webb) are equally far out.
+  L1: { kmPerUnit: 1000, modelSize: 40, skyRadius: 4e5, near: 0.5, far: 1e6, overview: 'earth', overviewCenter: 0.5 },
   // earthIntro: open on the whole Earth, then descend to the spacecraft.
-  LEO: { kmPerUnit: 100, modelSize: 3, skyRadius: 4e4, near: 0.002, far: 1e5, overview: 'span', overviewCenter: 0.72, earthIntro: true },
+  LEO: { kmPerUnit: 100, modelSize: 3, skyRadius: 4e4, near: 0.05, far: 1e5, overview: 'span', overviewCenter: 0.72, earthIntro: true },
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -220,7 +224,7 @@ export async function createScene(container) {
    *              tilt up from the ground to the sky → naked-eye view → telescope.
    * `explore` keeps the wide context view for Free look.
    */
-  function buildShots(poses, { satPos, dir, lookTarget, preset, earthRadius, observer, sunDir, noPointing }) {
+  function buildShots(poses, { satPos, dir, lookTarget, preset, earthRadius, observer, sunDir, noPointing, earthIntro }) {
     const explore = poses.overview;
     const tail = (poses.wide ? [poses.wide, poses.pov] : [poses.pov]).map((p) => ({ ...p }));
 
@@ -289,7 +293,7 @@ export async function createScene(container) {
     // no instrument direction to follow (e.g. live position): end orbiting the model
     const craftShots = noPointing ? [orbit] : [orbit, chase, ...tail];
     const last = craftShots[craftShots.length - 1];
-    if (!preset.earthIntro) return { ...poses, overview, explore, shots: craftShots, pov: last };
+    if (!earthIntro) return { ...poses, overview, explore, shots: craftShots, pov: last };
 
     // Earth intro: the whole globe (biased to its sunlit side), a slow drift
     // toward the spacecraft's side, then descend along an arc to the model.
@@ -307,6 +311,29 @@ export async function createScene(container) {
       up: UP.clone(),
       track: true,
     };
+    if (satPos.length() > R * 20) {
+      // Far out (L2): pull away from Earth while looking back at it, until the
+      // spacecraft comes into frame with Earth, now a dot, beside it.
+      const depart = {
+        position: sHat.clone().addScaledVector(side, 0.1).addScaledVector(UP, 0.1).normalize().multiplyScalar(R * 30),
+        target: origin.clone(),
+        fov: 34,
+        up: UP.clone(),
+        track: true,
+        arc: { center: origin },
+        duration: 3,
+        ease: 'power2.in',
+      };
+      const arrive = {
+        position: satPos.clone().addScaledVector(sHat, r * 1.35).addScaledVector(side, r * 0.2).addScaledVector(UP, r * 0.2),
+        target: satPos.clone(),
+        fov: 34,
+        up: UP.clone(),
+        duration: 3.6,
+        ease: 'power2.out',
+      };
+      return { ...poses, overview: earthWide, explore: arrive, shots: [depart, arrive, ...craftShots], pov: last };
+    }
     const earthDrift = {
       position: sHat.clone().multiplyScalar(0.85).addScaledVector(side, 0.45).addScaledVector(sun, 0.2).addScaledVector(UP, 0.15).normalize().multiplyScalar(R * 2.3),
       target: satPos.clone().multiplyScalar(0.5),
@@ -532,7 +559,7 @@ export async function createScene(container) {
     if (poses.chase.position.length() < minR) {
       poses.chase.position.add(satPos.clone().normalize().multiplyScalar(minR - poses.chase.position.length() + preset.modelSize));
     }
-    poses = buildShots(poses, { satPos, dir: pointing.dir, lookTarget: visual.lookTarget, preset, earthRadius: earth.radius, observer: !!model.none, sunDir, noPointing });
+    poses = buildShots(poses, { satPos, dir: pointing.dir, lookTarget: visual.lookTarget, preset, earthRadius: earth.radius, observer: !!model.none, sunDir, noPointing, earthIntro: obs.extras.earthIntro ?? preset.earthIntro });
     // The revealed photo is drawn with object-fit: contain. On a portrait screen it
     // fills the width, so the instrument view must span the photo's field across
     // the width too, or the 3D view and the photo won't line up.
@@ -1023,6 +1050,14 @@ export async function createScene(container) {
     stopAnim,
     setConstellations(v) {
       for (const w of worlds.values()) w.sky.setConstellations(v);
+    },
+    /** Put the observation's comparison picture left of a divider (or take it away). */
+    compareSky(on) {
+      const c = current && current.obs.extras.comparison;
+      return world && c ? world.sky.compareWith(on ? c.layer : null) : Promise.resolve(false);
+    },
+    setDivider(split) {
+      if (world) world.sky.setDivider(split);
     },
     /** Debug alignment: opacity of registered pictures over the survey. */
     setSkyImageOpacity(k) {

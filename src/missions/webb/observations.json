@@ -1,0 +1,908 @@
+{
+ "generated": "2026-12-20T14:20:08.037Z",
+ "source": "esawebb.org (registration), MAST (observation records), JPL Horizons (position)",
+ "pictures": {
+  "pillars": {
+   "ra": 274.72992785796,
+   "dec": -13.85173905846,
+   "refX": 645.649340590126,
+   "refY": 1109.5602253268844,
+   "arcsecPerPx": 0.19745544048749997,
+   "rotationDeg": 2.565,
+   "width": 1280,
+   "height": 2217,
+   "credit": "NASA, ESA, CSA, STScI; J. DePasquale, A. Koekemoer, A. Pagan (STScI).",
+   "obs": {
+    "obs_id": "jw02739-o001_t001_nircam_clear-f187n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F187N",
+    "target_name": "M-16",
+    "t_min": 59805.35677425926,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    703948,
+    -1255297,
+    -801780
+   ]
+  },
+  "cliffs": {
+   "ra": 159.21261854583,
+   "dec": -58.62001801087,
+   "refX": 641.0636561549094,
+   "refY": 368.10174891438675,
+   "arcsecPerPx": 0.3416153632031251,
+   "rotationDeg": 102.985,
+   "width": 1280,
+   "height": 741,
+   "credit": "NASA, ESA, CSA, and STScI",
+   "obs": {
+    "obs_id": "jw02731-o001_t017_nircam_clear-f187n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F187N",
+    "target_name": "NGC-3324",
+    "t_min": 59733.37560116898,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    178597,
+    -1403685,
+    -869019
+   ]
+  },
+  "deepfield": {
+   "ra": 110.785677941,
+   "dec": -73.4497732804,
+   "refX": 892.7698988857835,
+   "refY": 1000.5856576832268,
+   "arcsecPerPx": 0.10630246130717483,
+   "rotationDeg": -34.969,
+   "width": 1280,
+   "height": 1306,
+   "credit": "NASA, ESA, CSA, and STScI",
+   "obs": {
+    "obs_id": "jw02736-o001_t001_nircam_clear-f277w",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F277W",
+    "target_name": "SMACS-J0723.3-7327",
+    "t_min": 59737.02435515046,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    224150,
+    -1394283,
+    -911739
+   ]
+  },
+  "stephan": {
+   "ra": 338.99822512414,
+   "dec": 33.95839892526,
+   "refX": 614.7991131774664,
+   "refY": 606.9855340657524,
+   "arcsecPerPx": 0.29702536481249997,
+   "rotationDeg": 62.02,
+   "width": 1280,
+   "height": 1227,
+   "credit": "NASA, ESA, CSA, and STScI",
+   "obs": {
+    "obs_id": "jw02732-o001_t001_nircam_clear-f090w",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F090W",
+    "target_name": "NGC-7320",
+    "t_min": 59741.66650274306,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam",
+    "MIRI"
+   ],
+   "positionKm": [
+    276360,
+    -1380992,
+    -960490
+   ]
+  },
+  "southernring": {
+   "ra": 151.7570552015,
+   "dec": -40.43643336052,
+   "refX": 636.0008476459858,
+   "refY": 628.1875561338385,
+   "arcsecPerPx": 0.11328793649999999,
+   "rotationDeg": 111.989,
+   "width": 1280,
+   "height": 1192,
+   "credit": "NASA, ESA, CSA, STScI, and the Webb ERO Production Team",
+   "obs": {
+    "obs_id": "jw02733-o001_t001_nircam_clear-f212n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F212N",
+    "target_name": "NGC-3132",
+    "t_min": 59733.66788310185,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    182438,
+    -1402946,
+    -872562
+   ]
+  },
+  "cartwheel": {
+   "ra": 9.42321092732,
+   "dec": -33.71306150293,
+   "refX": 643.7680074009027,
+   "refY": 597.5495014519504,
+   "arcsecPerPx": 0.109802008265625,
+   "rotationDeg": -27.974,
+   "width": 1280,
+   "height": 1178,
+   "credit": "NASA, ESA, CSA, STScI",
+   "obs": {
+    "obs_id": "jw02727-o002_t062_nircam_clear-f090w",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F090W",
+    "target_name": "NAME-CARTWHEEL",
+    "t_min": 59742.13121738426,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam",
+    "MIRI"
+   ],
+   "positionKm": [
+    281289,
+    -1379485,
+    -964944
+   ]
+  },
+  "tarantula": {
+   "ra": 84.679936129291,
+   "dec": -69.09246486061302,
+   "refX": 640,
+   "refY": 485.15390121689336,
+   "arcsecPerPx": 0.12023964838621819,
+   "rotationDeg": 0.06,
+   "width": 1280,
+   "height": 970,
+   "credit": "NASA, ESA, CSA, and STScI",
+   "obs": {
+    "obs_id": "jw02729-o002_t001_miri_f770w",
+    "instrument_name": "MIRI/IMAGE",
+    "filters": "F770W",
+    "target_name": "NGC-2070",
+    "t_min": 59740.56437655092,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "MIRI"
+   ],
+   "positionKm": [
+    264449,
+    -1384402,
+    -949589
+   ]
+  },
+  "phantom": {
+   "ra": 24.1734885223478,
+   "dec": 15.782739448056697,
+   "refX": 639.6762771876581,
+   "refY": 365.8067779463834,
+   "arcsecPerPx": 0.1714914904015271,
+   "rotationDeg": -110.08,
+   "width": 1280,
+   "height": 732,
+   "credit": "ESA/Webb, NASA & CSA, J. Lee and the PHANGS-JWST Team. Acknowledgement: J. Schmidt",
+   "obs": {
+    "obs_id": "jw02107-o039_t018_miri_f770w",
+    "instrument_name": "MIRI/IMAGE",
+    "filters": "F770W",
+    "target_name": "NGC-628",
+    "t_min": 59777.4644468287,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "MIRI"
+   ],
+   "positionKm": [
+    469984,
+    -1297381,
+    -1068584
+   ]
+  },
+  "pillarsmiri": {
+   "ra": 274.72680754588174,
+   "dec": -13.837672924447393,
+   "refX": 640,
+   "refY": 585.2440865626572,
+   "arcsecPerPx": 0.1722060803811614,
+   "rotationDeg": 7.24,
+   "width": 1280,
+   "height": 1170,
+   "credit": "NASA, ESA, CSA, STScI, J. DePasquale (STScI), A. Pagan (STScI)",
+   "obs": {
+    "obs_id": "jw02739-o002_t001_miri_f770w",
+    "instrument_name": "MIRI/IMAGE",
+    "filters": "F770W",
+    "target_name": "M-16",
+    "t_min": 59821.59162416666,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "MIRI"
+   ],
+   "positionKm": [
+    930419,
+    -1087061,
+    -486597
+   ]
+  },
+  "l1527": {
+   "ra": 69.97380968284,
+   "dec": 26.05246676317,
+   "refX": 652.4486509355846,
+   "refY": 640.1528993228542,
+   "arcsecPerPx": 0.10543371328125001,
+   "rotationDeg": -100.485,
+   "width": 1280,
+   "height": 1306,
+   "credit": "NASA, ESA, CSA, and STScI, J. DePasquale (STScI)",
+   "obs": {
+    "obs_id": "jw02739-o005_t004_nircam_f444w-f470n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F444W;F470N",
+    "target_name": "LDN-1527",
+    "t_min": 59830.06621258102,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    1063000,
+    -918229,
+    -282143
+   ]
+  },
+  "ngc346": {
+   "ra": 14.767984232242798,
+   "dec": -72.17380494910269,
+   "refX": 640,
+   "refY": 929.5585996955859,
+   "arcsecPerPx": 0.19248291602871057,
+   "rotationDeg": 5.4,
+   "width": 1280,
+   "height": 1859,
+   "credit": "NASA, ESA, CSA, STScI, A. Pagan (STScI)",
+   "obs": {
+    "obs_id": "jw01227-o002_t005_nircam_clear-f335m",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F335M",
+    "target_name": "NGC-346",
+    "t_min": 59776.3570271875,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    464536,
+    -1298592,
+    -1072804
+   ]
+  },
+  "pandora": {
+   "ra": 3.576176248469481,
+   "dec": -30.379029389256004,
+   "refX": 640,
+   "refY": 486.8555883019723,
+   "arcsecPerPx": 0.2756573743366532,
+   "rotationDeg": 42.36,
+   "width": 1280,
+   "height": 974,
+   "credit": "NASA, ESA, CSA, I. Labbe (Swinburne University of Technology), R. Bezanson (University of Pittsburgh), A. Pagan (STScI)",
+   "obs": {
+    "obs_id": "jw02561-o001_t003_nircam_clear-f115w",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F115W",
+    "target_name": "ABELL2744-PREIMG",
+    "t_min": 59885.35225493056,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    554106,
+    1099596,
+    668431
+   ]
+  },
+  "wr124": {
+   "ra": 287.879241757997,
+   "dec": 16.860358565828605,
+   "refX": 640,
+   "refY": 630.2898550724638,
+   "arcsecPerPx": 0.10360112734272374,
+   "rotationDeg": 40.64,
+   "width": 1280,
+   "height": 1260,
+   "credit": "NASA, ESA, CSA, STScI, Webb ERO Production Team",
+   "obs": {
+    "obs_id": "jw02730-o001_t013_nircam_f444w-f470n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F444W;F470N",
+    "target_name": "HEN-2-427",
+    "t_min": 59733.23407905093,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam",
+    "MIRI"
+   ],
+   "positionKm": [
+    176724,
+    -1404042,
+    -867297
+   ]
+  },
+  "orionbar": {
+   "ra": 83.84280015563591,
+   "dec": -5.408231415193022,
+   "refX": 640,
+   "refY": 711.286737466041,
+   "arcsecPerPx": 0.09736360662514194,
+   "rotationDeg": -95,
+   "width": 1280,
+   "height": 1423,
+   "credit": "ESA/Webb, NASA, CSA, M. Zamani (ESA/Webb), the PDRs4All ERS Team",
+   "obs": {
+    "obs_id": "jw01288-o001_t011_nircam_f150w2-f164n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F150W2;F164N",
+    "target_name": "ORIBAR-IMAGING-NIRCAM",
+    "t_min": 59832.73387188657,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    1099728,
+    -848416,
+    -211949
+   ]
+  },
+  "rhooph": {
+   "ra": 246.62735369816454,
+   "dec": -24.385389506628655,
+   "refX": 640,
+   "refY": 599.4302707778995,
+   "arcsecPerPx": 0.31180920056816774,
+   "rotationDeg": -80.56,
+   "width": 1280,
+   "height": 1199,
+   "credit": "NASA, ESA, CSA, STScI, K. Pontoppidan (STScI), A. Pagan (STScI)",
+   "obs": {
+    "obs_id": "jw02739-o009_t007_nircam_clear-f187n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F187N",
+    "target_name": "OPH-CORE",
+    "t_min": 60010.95472578704,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    -1063926,
+    717493,
+    471294
+   ]
+  },
+  "ring": {
+   "ra": 283.39505352742856,
+   "dec": 33.02927859098513,
+   "refX": 640,
+   "refY": 649.2164998779594,
+   "arcsecPerPx": 0.10047936485008743,
+   "rotationDeg": 140.2,
+   "width": 1280,
+   "height": 1299,
+   "credit": "ESA/Webb, NASA, CSA, M. Barlow, N. Cox, R. Wesson",
+   "obs": {
+    "obs_id": "jw01558-o005_t001_nircam_clear-f212n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F212N",
+    "target_name": "NGC6720",
+    "t_min": 59795.06795005787,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    580391,
+    -1290858,
+    -940136
+   ]
+  },
+  "whirlpool": {
+   "ra": 202.4659010036648,
+   "dec": 47.1988569189009,
+   "refX": 640,
+   "refY": 216.7538233843118,
+   "arcsecPerPx": 0.2535041095268306,
+   "rotationDeg": -44.32,
+   "width": 1280,
+   "height": 434,
+   "credit": "ESA/Webb, NASA & CSA, A. Adamo (Stockholm University) and the FEAST JWST team",
+   "obs": {
+    "obs_id": "jw01783-o003_t009_nircam_f405n-f444w",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F444W;F405N",
+    "target_name": "NGC5194-NIRCAM",
+    "t_min": 60103.02576590278,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam",
+    "MIRI"
+   ],
+   "positionKm": [
+    131443,
+    -1413560,
+    -965443
+   ]
+  },
+  "sgrc": {
+   "ra": 266.17032660119,
+   "dec": -29.44766069844,
+   "refX": 642.171266456986,
+   "refY": 243.5671633351714,
+   "arcsecPerPx": 0.280723636659375,
+   "rotationDeg": 91.57,
+   "width": 1280,
+   "height": 484,
+   "credit": "NASA, ESA, CSA, STScI, S. Crowe (UVA)",
+   "obs": {
+    "obs_id": "jw04147-o012_t001_nircam_f444w-f470n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F444W;F470N",
+    "target_name": "SGR-C",
+    "t_min": 60209.86525204861,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    1189986,
+    -330197,
+    188350
+   ]
+  },
+  "casa": {
+   "ra": 350.85498572167586,
+   "dec": 58.82002390776578,
+   "refX": 640,
+   "refY": 639.2899408284023,
+   "arcsecPerPx": 0.23443965097609015,
+   "rotationDeg": 41.8,
+   "width": 1280,
+   "height": 1279,
+   "credit": "NASA, ESA, CSA, STScI, D. Milisavljevic (Purdue University), T. Temim (Princeton University), I. De Looze (University of Gent)",
+   "obs": {
+    "obs_id": "jw01947-o013_t001_nircam_f150w2-f162m",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F150W2;F162M",
+    "target_name": "CASSIOPEIA-A-CENTER",
+    "t_min": 59888.90923232639,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    459215,
+    1193256,
+    658545
+   ]
+  },
+  "ngc1300": {
+   "ra": 49.92078752276776,
+   "dec": -19.410067014966387,
+   "refX": 640,
+   "refY": 385.2763532763533,
+   "arcsecPerPx": 0.17285729221459523,
+   "rotationDeg": -19.62,
+   "width": 1280,
+   "height": 771,
+   "credit": "NASA, ESA, CSA, STScI, J. Lee (STScI), T. Williams (Oxford), PHANGS Team",
+   "obs": {
+    "obs_id": "jw02107-o002_t002_miri_f770w",
+    "instrument_name": "MIRI/IMAGE",
+    "filters": "F770W",
+    "target_name": "NGC-1300",
+    "t_min": 59969.61898658565,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam",
+    "MIRI"
+   ],
+   "positionKm": [
+    -446314,
+    1581434,
+    278991
+   ]
+  },
+  "horsehead": {
+   "ra": 85.21924025403591,
+   "dec": -2.4798574192046114,
+   "refX": 640,
+   "refY": 644.3087280596297,
+   "arcsecPerPx": 0.0998539446142271,
+   "rotationDeg": -112.22,
+   "width": 1280,
+   "height": 1289,
+   "credit": "ESA/Webb, NASA, CSA, K. Misselt (University of Arizona) and A. Abergel (IAS/University Paris-Saclay, CNRS)",
+   "obs": {
+    "obs_id": "jw01192-o015_t015_nircam_f322w2-f323n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F322W2;F323N",
+    "target_name": "HORSEHEAD-FILAMENT-IMAGING",
+    "t_min": 59974.29423032407,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    -494067,
+    1548100,
+    309747
+   ]
+  },
+  "serpens": {
+   "ra": 277.4825102378985,
+   "dec": 1.2429662429067692,
+   "refX": 640,
+   "refY": 405.53855858697364,
+   "arcsecPerPx": 0.3087612420135825,
+   "rotationDeg": -108.94,
+   "width": 1280,
+   "height": 811,
+   "credit": "NASA, ESA, CSA, STScI, K. Pontoppidan (NASA’s Jet Propulsion Laboratory), J. Green (Space Telescope Science Institute)",
+   "obs": {
+    "obs_id": "jw01611-o002_t004_nircam_clear-f360m",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F360M",
+    "target_name": "SERPENS-MAIN",
+    "t_min": 60060.36009872685,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    -653812,
+    -1206369,
+    -302564
+   ]
+  },
+  "crab": {
+   "ra": 83.63568254179599,
+   "dec": 22.01633447322993,
+   "refX": 640,
+   "refY": 555.8350236646382,
+   "arcsecPerPx": 0.249617443725779,
+   "rotationDeg": 1.92,
+   "width": 1280,
+   "height": 1112,
+   "credit": "NASA, ESA, CSA, STScI, T. Temim (Princeton University)",
+   "obs": {
+    "obs_id": "jw01714-o006_t005_nircam_clear-f480m",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F480M",
+    "target_name": "CRAB-NEBULA-NIRCAM",
+    "t_min": 59883.88194657407,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam",
+    "MIRI"
+   ],
+   "positionKm": [
+    592936,
+    1058006,
+    670433
+   ]
+  },
+  "penguin": {
+   "ra": 144.4292785835318,
+   "dec": 2.756672398337345,
+   "refX": 640,
+   "refY": 893.7570093457944,
+   "arcsecPerPx": 0.10448390616000126,
+   "rotationDeg": 18.5,
+   "width": 1280,
+   "height": 1788,
+   "credit": "NASA, ESA, CSA, STScI",
+   "obs": {
+    "obs_id": "jw06564-o001_t001_miri_f770w",
+    "instrument_name": "MIRI/IMAGE",
+    "filters": "F770W",
+    "target_name": "Interacting_Galaxy_Pair_MIRI",
+    "t_min": 60435.19819244213,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam",
+    "MIRI"
+   ],
+   "positionKm": [
+    -407525,
+    -1386169,
+    -591217
+   ]
+  },
+  "ngc602": {
+   "ra": 22.34834476369059,
+   "dec": -73.56099405883175,
+   "refX": 640,
+   "refY": 418.5933861201677,
+   "arcsecPerPx": 0.20780507445837249,
+   "rotationDeg": 8.74,
+   "width": 1280,
+   "height": 837,
+   "credit": "ESA/Webb, NASA & CSA, P. Zeidler, E. Sabbi, A. Nota, M. Zamani (ESA/Webb)",
+   "obs": {
+    "obs_id": "jw02662-o001_t001_nircam_clear-f335m",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F335M",
+    "target_name": "NGC-602",
+    "t_min": 60059.38638563657,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam",
+    "MIRI"
+   ],
+   "positionKm": [
+    -677643,
+    -1185985,
+    -281762
+   ]
+  },
+  "sombrero": {
+   "ra": 189.9972633983278,
+   "dec": -11.622462216409614,
+   "refX": 640,
+   "refY": 213.93535146228834,
+   "arcsecPerPx": 0.33820534507373057,
+   "rotationDeg": 12.18,
+   "width": 1280,
+   "height": 428,
+   "credit": "NASA, ESA, CSA, STScI",
+   "obs": {
+    "obs_id": "jw06565-o001_t001_miri_f770w",
+    "instrument_name": "MIRI/IMAGE",
+    "filters": "F770W",
+    "target_name": "Lenticular_Galaxy",
+    "t_min": 60468.11486034723,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "MIRI"
+   ],
+   "positionKm": [
+    11789,
+    -1417404,
+    -984193
+   ]
+  },
+  "hh49": {
+   "ra": 166.48957176394325,
+   "dec": -77.55063066197387,
+   "refX": 640,
+   "refY": 777.4951830443159,
+   "arcsecPerPx": 0.10099946996446527,
+   "rotationDeg": 152.64,
+   "width": 1280,
+   "height": 1555,
+   "credit": "NASA, ESA, CSA, STScI",
+   "obs": {
+    "obs_id": "jw06558-o026_t001_nircam_f444w-f470n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F444W;F470N",
+    "target_name": "Jet_Center",
+    "t_min": 60528.74208328703,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam",
+    "MIRI"
+   ],
+   "positionKm": [
+    432310,
+    -1355067,
+    -777286
+   ]
+  },
+  "catspaw": {
+   "ra": 260.17505351023584,
+   "dec": -35.8271563243862,
+   "refX": 639.9999999999999,
+   "refY": 702.697421981004,
+   "arcsecPerPx": 0.26977694622367726,
+   "rotationDeg": 95.08,
+   "width": 1280,
+   "height": 1405,
+   "credit": "NASA, ESA, CSA, STScI",
+   "obs": {
+    "obs_id": "jw06778-o001_t001_nircam_clear-f187n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F187N",
+    "target_name": "SF_reg_1",
+    "t_min": 60559.01077417824,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    1025017,
+    -816843,
+    -146762
+   ]
+  },
+  "pismis24": {
+   "ra": 261.1849832584061,
+   "dec": -34.19331673533009,
+   "refX": 640,
+   "refY": 883.402571711177,
+   "arcsecPerPx": 0.19791199721023117,
+   "rotationDeg": -177.34,
+   "width": 1280,
+   "height": 1767,
+   "credit": "NASA, ESA, CSA, and STScI, A. Pagan (STScI)",
+   "obs": {
+    "obs_id": "jw06783-o001_t001_nircam_clear-f187n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F187N",
+    "target_name": "star-sf-reg-1",
+    "t_min": 60559.27847613426,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    1029597,
+    -808353,
+    -140090
+   ]
+  },
+  "hudf": {
+   "ra": 53.15991320178319,
+   "dec": -27.783568758713937,
+   "refX": 640,
+   "refY": 541.7490494296578,
+   "arcsecPerPx": 0.09881858264415824,
+   "rotationDeg": -63.78,
+   "width": 1280,
+   "height": 1083,
+   "credit": "ESA/Webb, NASA & CSA, G. Östlin, P. G. Perez-Gonzalez, J. Melinder, the JADES Collaboration, the MIDIS collaboration, M. Zamani (ESA/Webb)",
+   "obs": {
+    "obs_id": "jw01283-o005_t001_miri_f560w",
+    "instrument_name": "MIRI/IMAGE",
+    "filters": "F560W",
+    "target_name": "MDS.MIRI-DEEP-SURVEY-V5",
+    "t_min": 59915.49822045139,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam",
+    "MIRI"
+   ],
+   "positionKm": [
+    -95108,
+    1571397,
+    427634
+   ]
+  },
+  "helix": {
+   "ra": 337.35165899539334,
+   "dec": -20.87201690322269,
+   "refX": 640,
+   "refY": 463.9482200647249,
+   "arcsecPerPx": 0.27237178744970875,
+   "rotationDeg": 63.64,
+   "width": 1280,
+   "height": 928,
+   "credit": "NASA, ESA, CSA, STScI, A. Pagan (STScI)",
+   "obs": {
+    "obs_id": "jw06557-o001_t001_nircam_clear-f187n",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F187N",
+    "target_name": "PN_edge",
+    "t_min": 60607.29785556713,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    704879,
+    1099579,
+    617737
+   ]
+  },
+  "m82": {
+   "ra": 148.97399014843964,
+   "dec": 69.68089507469101,
+   "refX": 640,
+   "refY": 431.4426812405346,
+   "arcsecPerPx": 0.4444668247008712,
+   "rotationDeg": -32.26,
+   "width": 1280,
+   "height": 863,
+   "credit": "NASA, ESA, CSA, A. Smercina (STScI), T. Williams (University of Manchester). Image processing: A. Pagan (STScI).",
+   "obs": {
+    "obs_id": "jw05145-o019_t001_nircam_clear-f115w",
+    "instrument_name": "NIRCAM/IMAGE",
+    "filters": "F115W",
+    "target_name": "M82",
+    "t_min": 60749.62159908565,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam"
+   ],
+   "positionKm": [
+    -1162686,
+    100424,
+    349103
+   ]
+  },
+  "centaurusa": {
+   "ra": 201.36526551319912,
+   "dec": -43.01897687564532,
+   "refX": 640,
+   "refY": 640,
+   "arcsecPerPx": 0.2689530343319716,
+   "rotationDeg": 63.28,
+   "width": 1280,
+   "height": 1280,
+   "credit": "NASA, ESA, CSA, STScI. Image Processing: A. Pagan (STScI), J. Depasquale (STScI), M. Garcia Marin (ESA Office at STScI)",
+   "obs": {
+    "obs_id": "jw12496-o006_t001_miri_f560w",
+    "instrument_name": "MIRI/IMAGE",
+    "filters": "F560W",
+    "target_name": "Radio-Galaxy-MIRI",
+    "t_min": 61062.62849219907,
+    "sureProgramme": true
+   },
+   "instruments": [
+    "NIRCam",
+    "MIRI"
+   ],
+   "positionKm": [
+    -124246,
+    1545927,
+    464622
+   ]
+  }
+ }
+}
