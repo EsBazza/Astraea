@@ -15,6 +15,7 @@ export function renderSkeleton(el, n = 12) {
 export function renderMessage(el, text, retry) {
   const d = document.createElement('div');
   d.className = 'gallery-msg';
+  d.setAttribute('role', 'status');
   d.textContent = text;
   if (retry) {
     const b = document.createElement('button');
@@ -40,7 +41,8 @@ function keyWhiteToBlack(img) {
  * @param {import('../missions/types.js').Photo[]} photos
  * @param {{ selectedId?: string, onSelect: (p: import('../missions/types.js').Photo) => void }} opts
  */
-export function renderGallery(el, photos, { selectedId, onSelect, onHover }) {
+export function renderGallery(el, photos, { selectedId, onSelect, onHover, rows }) {
+  el.classList.toggle('rows', !!rows); // a short list with more to say per item
   if (!photos.length) {
     renderMessage(el, 'Nothing here.');
     return;
@@ -100,8 +102,11 @@ export function renderGallery(el, photos, { selectedId, onSelect, onHover }) {
 
 export function markSelected(el, id) {
   for (const b of el.querySelectorAll('.thumb')) {
-    if (b.dataset.id === id) b.setAttribute('aria-current', 'true');
-    else b.removeAttribute('aria-current');
+    if (b.dataset.id === id) {
+      b.setAttribute('aria-current', 'true');
+      // only where the catalogue scrolls by itself, or this would scroll the page
+      if (el.scrollHeight > el.clientHeight) b.scrollIntoView({ block: 'nearest' });
+    } else b.removeAttribute('aria-current');
   }
 }
 
@@ -134,7 +139,8 @@ export function renderSearchControls(el, cfg, value, onSubmit) {
   });
   const hint = document.createElement('p');
   hint.className = 'hint';
-  hint.textContent = value ? '' : cfg.emptyLabel || '';
+  // (with nothing searched yet, the empty list already says what to do)
+  hint.textContent = value || cfg.requireQuery ? '' : cfg.emptyLabel || '';
   if (value && !cfg.requireQuery) {
     const clear = document.createElement('button');
     clear.type = 'button';
@@ -144,6 +150,21 @@ export function renderSearchControls(el, cfg, value, onSubmit) {
     hint.append(clear);
   }
   el.replaceChildren(form, hint);
+  if (!value && cfg.examples) {
+    const row = document.createElement('div');
+    row.className = 'notable-row examples';
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Example targets');
+    for (const ex of cfg.examples) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = ex;
+      b.addEventListener('click', () => onSubmit(ex));
+      row.append(b);
+    }
+    el.append(row);
+  }
 }
 
 /**

@@ -8,8 +8,9 @@
   --rule: #1b212a;
   --rule-strong: #2a323d;
   --text: #dde2ea;
-  --muted: #8a93a1;
-  --faint: #5a6371;
+  /* both readable as small text on the panel: 8:1 and 5.7:1 */
+  --muted: #9ea7b5;
+  --faint: #828c9b;
   --signal: #f0a23b; /* selection, focus, active state */
   --signal-dim: rgba(240, 162, 59, 0.14);
   --warn: #e7b45a;
@@ -59,17 +60,19 @@ a:hover { text-decoration-color: var(--signal); }
   font: 500 12px/1 var(--mono);
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text);
 }
+.brand h1 span { margin-left: 8px; color: var(--faint); letter-spacing: 0.08em; }
 
+/* spacecraft pictures on the first row, the sky itself on the second */
 .missions {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
 }
 .mission-tab {
-  flex: 1;
+  grid-column: span 3;
   padding: 11px 8px 10px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -77,11 +80,12 @@ a:hover { text-decoration-color: var(--signal); }
   color: var(--muted);
   font-weight: 500;
   cursor: pointer;
-  transition: color 160ms ease, border-color 160ms ease;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
 }
 .mission-tab:not(:nth-child(4n + 1)) { border-left: 1px solid var(--rule); }
-.mission-tab:nth-child(n + 5) { border-top: 1px solid var(--rule); }
-.mission-tab[aria-selected='true'] { color: var(--text); border-bottom-color: var(--signal); }
+.mission-tab:nth-child(n + 5) { grid-column: span 4; border-top: 1px solid var(--rule); }
+.mission-tab[aria-current] { color: var(--text); background: var(--signal-dim); border-bottom-color: var(--signal); }
+.mission-tab:focus-visible { outline-offset: -3px; }
 @media (hover: hover) and (pointer: fine) {
   .mission-tab:hover { color: var(--text); }
 }
@@ -91,6 +95,9 @@ a:hover { text-decoration-color: var(--signal); }
 .hint { color: var(--faint); font-size: 12px; margin: 8px 0 0; }
 
 .field-row { display: flex; gap: 6px; align-items: stretch; }
+.field-row .btn { height: auto; }
+.gallery-controls .hint:empty { display: none; }
+.notable-row.examples { margin-top: 10px; }
 .field-row input[type='date'],
 .search-input {
   flex: 1;
@@ -172,16 +179,24 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
 }
 .thumb .cap { font-size: 12px; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
 .thumb .cap small { display: block; margin-top: 1px; color: var(--faint); font: 11px var(--mono); }
+/* rows: a small picture with the text beside it */
+.gallery.rows { grid-template-columns: 1fr; gap: 8px; }
+.gallery.rows .thumb { flex-direction: row; align-items: center; gap: 12px; }
+.gallery.rows .thumb img { width: 64px; flex: none; }
+.gallery.rows .cap { font-size: 13px; }
+.gallery.rows .cap small { margin-top: 3px; line-height: 1.45; }
 .skeleton { aspect-ratio: 1; border-radius: 4px; background: var(--raise); }
 .gallery-msg { grid-column: 1 / -1; color: var(--muted); padding: 8px 0; font-size: 13px; }
 .gallery-msg .btn { margin-top: 10px; }
 
-.credits { border-top: 1px solid var(--rule); padding: 10px 20px 14px; color: var(--muted); font-size: 12px; }
-.credits summary { cursor: pointer; color: var(--muted); font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.credits { border-top: 1px solid var(--rule); color: var(--muted); font-size: 12px; }
+.credits ul, .credits .fine { margin-inline: 20px; }
+.credits[open] { flex: none; max-height: 45%; overflow-y: auto; scrollbar-width: thin; padding-bottom: 14px; }
+.credits summary { padding: 12px 20px; cursor: pointer; color: var(--muted); font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .credits summary:hover { color: var(--text); }
-.credits ul { margin: 10px 0 8px; padding-left: 16px; }
+.credits ul { margin-block: 0 8px; padding-left: 16px; }
 .credits li { margin: 3px 0; }
-.credits .fine { margin: 0; color: var(--faint); }
+.credits .fine { margin-block: 0; color: var(--faint); }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -202,6 +217,9 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
 .btn:active { transform: scale(0.97); }
 .btn:disabled { color: var(--faint); cursor: default; transform: none; }
 .btn.primary { background: var(--signal); border-color: var(--signal); color: #1a1206; }
+.btn svg { width: 12px; height: 12px; fill: currentColor; }
+.btn .i-pause, .btn.playing .i-play { display: none; }
+.btn.playing .i-pause { display: block; }
 .btn.icon { width: 34px; height: 34px; padding: 0; justify-content: center; font-family: var(--mono); }
 .btn.quiet { border-color: transparent; background: none; color: var(--muted); padding: 0 8px; }
 @media (hover: hover) and (pointer: fine) {
@@ -289,10 +307,10 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
 
 .timeline {
   position: absolute;
-  left: 50%;
+  left: calc(50% - var(--inset-right, 0px) / 2);
   bottom: 18px;
   transform: translateX(-50%);
-  width: min(600px, calc(100% - 40px));
+  width: min(600px, calc(100% - var(--inset-right, 0px) - 40px));
   display: grid;
   grid-template-columns: auto 1fr auto auto;
   gap: 12px;
@@ -348,7 +366,7 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
 }
 
 /* ---------- Reveal ---------- */
-/* The photo fills the stage, centred like the 3D view, so the cross-fade lines up. */
+/* The photo fills the free part of the stage, framed like the 3D view, so the cross-fade lines up. */
 .overlay {
   position: absolute;
   inset: 0;
@@ -360,7 +378,7 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
 .overlay.shown { opacity: 1; }
 .overlay.sky { background: transparent; pointer-events: none; }
 .overlay figure { margin: 0; position: absolute; inset: 0; }
-.overlay figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.overlay figure img { position: absolute; top: 0; left: 0; width: calc(100% - var(--inset-right, 0px)); height: calc(100% - var(--inset-bottom, 0px)); object-fit: contain; display: block; }
 .overlay .img-error { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
 /* Compare: the photo is clipped at the divider; the live 3D view shows to its left. */
 .overlay.compare { background: transparent; pointer-events: none; }
@@ -375,7 +393,7 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
 }
 .compare-ui .divider:focus-visible { outline: none; }
 .compare-ui .grip {
-  position: absolute; top: 50%; left: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px;
+  position: absolute; top: calc(50% - var(--inset-bottom, 0px) / 2); left: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px;
   border-radius: 50%; border: 2px solid var(--signal); background: var(--panel);
   display: grid; place-items: center; color: var(--signal); font-size: 15px;
 }
@@ -449,7 +467,7 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
   position: absolute;
   top: 58px;
   right: 14px;
-  bottom: 14px;
+  max-height: calc(100% - 72px);
   width: min(320px, calc(100% - 28px));
   display: flex;
   flex-direction: column;
@@ -466,7 +484,9 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
 .overlay.sky .card { transition-delay: 150ms; }
 .overlay.shown .card { opacity: 1; transform: none; }
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 16px 16px 12px; border-bottom: 1px solid var(--rule); }
-.card-body { flex: 1; overflow-y: auto; padding: 4px 16px 12px; scrollbar-width: thin; }
+.card-tools { display: flex; gap: 4px; flex: none; }
+.card-body { flex: 0 1 auto; overflow-y: auto; padding: 4px 16px 12px; scrollbar-width: thin; }
+.card h2::first-letter { text-transform: uppercase; }
 .card .eyebrow { font: 500 10.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--signal); }
 .card h2 { margin: 4px 0 0; font-size: 17px; font-weight: 500; line-height: 1.3; }
 .card dl { margin: 0; }
@@ -477,7 +497,6 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
 .card .note { margin: 12px 0 0; }
 .card .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 12px 12px 16px; border-top: 1px solid var(--rule); }
 .card .actions .spacer { flex: 1; }
-.card.collapsed { bottom: auto; }
 .card.collapsed .card-body,
 .card.collapsed .actions { display: none; }
 .card.collapsed .card-head { border-bottom: 0; }
@@ -522,21 +541,44 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
   .stage { order: -1; }
   .panel { border-right: 0; border-top: 1px solid var(--rule); }
   .gallery { overflow: visible; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .credits[open] { max-height: none; }
   .hud { top: 12px; left: 14px; }
   .toolbar { top: auto; bottom: 52px; left: 50%; right: auto; transform: translateX(-50%); }
   .toolbar .layers { display: none; }
   .timeline { bottom: 12px; }
   .overlay .card { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 60%; }
-  .overlay .card.collapsed { bottom: 10px; }
-  .stage:has(.orbitbar:not([hidden])) .toolbar { bottom: 106px; } /* above the orbit slider */
+  /* a collapsed card still offers what to do next; the toolbar is hidden here */
+  .card.collapsed .card-head { padding-bottom: 8px; }
+  .overlay .card.collapsed .actions { display: flex; padding-top: 0; border-top: 0; }
+  .overlay:not(.compare) .card.collapsed .actions > .btn:not(.quiet) { display: inline-flex; }
+  .stage:has(.orbitbar:not([hidden])) .toolbar { bottom: 118px; } /* above the orbit slider */
   .stage.revealed .toolbar { display: none; }
-  .stage.revealed .timeline { bottom: 92px; } /* above the collapsed card */
-  .orbitbar { bottom: 10px; width: calc(100% - 20px); }
-  .orbitbar output { min-width: 0; }
+  .stage.revealed .timeline { bottom: calc(var(--card-height, 0px) + 10px); }
+  .orbitbar { bottom: 10px; width: calc(100% - 20px); grid-template-columns: 1fr; }
+  .orbitbar output { min-width: 0; text-align: left; }
   .pick { left: 10px; right: 10px; bottom: 10px; width: auto; }
   .quiz { left: 10px; right: 10px; top: 10px; width: auto; }
-  .compare-ui .tag { bottom: 140px; }
+  .compare-ui .tag { bottom: calc(var(--card-height, 130px) + 10px); }
   .debug { bottom: 100px; }
+}
+
+/* the readout and the toolbar don't fit side by side */
+@media (min-width: 821px) and (max-width: 1220px) {
+  .hud { top: 62px; }
+}
+
+/* fingers: bigger targets, and 16px fields so iOS doesn't zoom in on them */
+@media (pointer: coarse) {
+  .btn, .seg .btn, .timeline .speed { height: 40px; }
+  .btn.icon, .timeline .btn.icon { width: 40px; height: 40px; }
+  .field-row .btn { height: auto; }
+  .field-row .btn.icon { width: 44px; }
+  .field-row input[type='date'], .search-input { height: 44px; font-size: 16px; }
+  .mission-tab { padding-block: 13px 12px; }
+  .chip { padding: 8px 12px; }
+  .linkish { padding: 10px 0; }
+  .credits summary { padding-block: 16px; }
+  .card-tools { gap: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

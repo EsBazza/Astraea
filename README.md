@@ -2,7 +2,7 @@
 
 Pick a NASA photo and watch a 3D replay of how it was taken. The app shows the spacecraft at its real position, aimed the way it really pointed, with the real Sun, Moon and stars. The camera then flies into the instrument's point of view and cross-fades to the real image.
 
-- **DSCOVR / EPIC**: Earth from the L1 point, about 1.5 million km away. Every EPIC photo since 2015 is available, by date.
+- **Earth** (DSCOVR / EPIC): the planet from the L1 point, about 1.5 million km away. Every EPIC photo since 2015 is available, by date.
   - The photo is projected onto the 3D globe, and the day slider becomes a real-cloud time-lapse.
   - Moon crossings are flagged.
 - **Hubble**: 44 curated ESA/Hubble pictures, or search all of them. Each zooms from a sky survey into the picture at its true place on the sky.
@@ -20,7 +20,7 @@ Pick a NASA photo and watch a 3D replay of how it was taken. The app shows the s
 Everywhere:
 - **Tap the sky** (in Free look or a telescope view) to identify a star, planet or the target, and search the Hubble archive there.
 - **Orbit scrubber** (Free look on a Hubble picture): drag Hubble along its orbit around the exposure and see when Earth blocks the target.
-- **DSCOVR**: Compare drags a divider between the 3D model and the real photo; ▶ plays the day as a time-lapse on the globe.
+- **Earth**: Compare drags a divider between the 3D model and the real photo; ▶ plays the day as a time-lapse on the globe.
 
 See `PLAN.md` for the brief and `docs/FINDINGS.md` for everything verified about the data, frames and conventions.
 

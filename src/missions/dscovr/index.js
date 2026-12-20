@@ -22,8 +22,8 @@ function fmtUtc(date) {
 /** @type {import('../types.js').Mission} */
 export default {
   id: 'dscovr',
-  label: 'DSCOVR',
-  subtitle: 'Earth from 1.5 million km away, photographed by EPIC every day since 2015.',
+  label: 'Earth',
+  subtitle: 'Earth from 1.5 million km away, photographed by the DSCOVR spacecraft since 2015.',
   query: { type: 'date' },
 
   model: {

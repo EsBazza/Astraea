@@ -21,6 +21,7 @@ import { radecToDir, angleDeg } from './math/basic.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
+  stage: $('stage'),
   picker: $('mission-picker'),
   controls: $('gallery-controls'),
   gallery: $('gallery'),
@@ -65,6 +66,7 @@ const els = {
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const narrow = window.matchMedia('(max-width: 820px)'); // stage on top, catalogue scrolling below it
 
 const state = {
   mission: getMission(params.get('mission') || 'dscovr'),
@@ -111,9 +113,55 @@ const overlay = createOverlay(els.overlay, {
     showError(`${current.obs.extras.comparison.label}’s picture could not be loaded.`);
   },
   onSplit: (split) => scene && scene.setDivider(split),
+  onLayout: () => layoutStage(),
+  neighbour: (step) => {
+    // the previous / next picture; a day of photos has its slider instead
+    if (state.mission.query.type === 'date' || state.photos.length < 2) return null;
+    const i = state.photos.findIndex((p) => p.id === state.photoId);
+    const p = i < 0 ? null : state.photos[i + step];
+    return p ? { title: p.title, open: () => selectPhoto(p.id) } : { title: null, open: null };
+  },
 });
 
 // ---------- helpers ----------
+/**
+ * Tell the 3D view which strips of the stage are covered by panels, so the
+ * picture is framed in what is left instead of underneath them.
+ */
+function layoutStage({ animate = true } = {}) {
+  if (!scene) return;
+  const W = els.stage.clientWidth;
+  const H = els.stage.clientHeight;
+  const next = { top: 0, right: 0, bottom: 0 };
+  const card = state.mode === 'revealed' ? els.overlay.querySelector('.card') : null;
+  const cardBelow = card && narrow.matches;
+  // the day slider sits on top of a card along the bottom
+  els.stage.style.setProperty('--card-height', cardBelow ? `${card.offsetHeight + 10}px` : '0px');
+  if (cardBelow) next.bottom = H - card.offsetTop;
+  else if (card && !card.classList.contains('collapsed')) next.right = W - card.offsetLeft;
+  if (['pov', 'revealed', 'explore'].includes(state.mode)) {
+    for (const bar of [els.timeline, els.orbitbar, els.toolbar]) {
+      const atBottom = !bar.hidden && bar.offsetParent && bar.offsetTop > H / 2;
+      if (atBottom) next.bottom = Math.max(next.bottom, H - bar.offsetTop + 8);
+    }
+  }
+  // on a phone the readout runs the full width
+  if (state.mode === 'explore' && narrow.matches) next.top = els.hud.offsetTop + els.hud.offsetHeight;
+  scene.setInsets(next, {
+    duration: animate && !reducedMotion ? 0.7 : 0,
+    onChange: (i) => {
+      // the flat photo and the day slider follow the same frame
+      els.stage.style.setProperty('--inset-right', `${i.right.toFixed(1)}px`);
+      els.stage.style.setProperty('--inset-bottom', `${i.bottom.toFixed(1)}px`);
+    },
+  });
+}
+
+/** On phones the stage is above the catalogue: scroll back up to what was picked. */
+function showStage() {
+  if (narrow.matches && window.scrollY > 0) window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+}
+
 function setLoading(text) {
   els.loading.hidden = !text;
   if (text) els.loadingText.textContent = text;
@@ -207,7 +255,7 @@ function updateHud(current) {
 
 function setMode(mode) {
   state.mode = mode;
-  document.getElementById('stage').classList.toggle('revealed', mode === 'revealed');
+  els.stage.classList.toggle('revealed', mode === 'revealed');
   // nothing picked yet: on phones the stage shrinks so the gallery is on screen
   document.body.classList.toggle('idle', mode === 'idle' && !state.photoId);
   els.toolbar.hidden = mode === 'idle' || mode === 'quiz';
@@ -220,6 +268,7 @@ function setMode(mode) {
   else hideOrbitBar();
   if (mode !== 'quiz') els.quiz.hidden = true;
   if (mode === 'idle' || mode === 'flying' || mode === 'quiz') hidePick();
+  layoutStage({ animate: mode === 'pov' || mode === 'revealed' });
 }
 
 // ---------- A. orbit scrubber ----------
@@ -325,6 +374,7 @@ async function startQuizRound(photoId) {
   state.photoId = photoId;
   document.body.classList.remove('idle');
   markSelected(els.gallery, photoId);
+  showStage();
   syncUrl();
   showError(null);
   els.empty.hidden = true;
@@ -541,6 +591,7 @@ async function loadPhotos({ autoSelect } = {}) {
     state.photos = photos;
     renderGallery(els.gallery, photos, {
       selectedId: state.photoId,
+      rows: mission.rows,
       onSelect: (p) => {
         stopPlay();
         selectPhoto(p.id);
@@ -582,6 +633,7 @@ async function selectPhoto(photoId, { fly = true } = {}) {
   state.photoId = photoId;
   document.body.classList.remove('idle'); // full-height stage on phones
   markSelected(els.gallery, photoId);
+  if (fly) showStage();
   syncUrl();
   showError(null);
   els.empty.hidden = true;
@@ -616,6 +668,7 @@ async function selectPhoto(photoId, { fly = true } = {}) {
       if (state.mode === 'revealed') {
         overlay.prepare(obs);
         await overlay.reveal(obs, { instant: true });
+        layoutStage({ animate: false });
       } else if (state.mode === 'pov') {
         scene.goTo('pov');
       }
@@ -676,7 +729,7 @@ let speedIdx = 0;
 let playing = null; // { stop: boolean }
 
 function setPlayButton(on) {
-  els.play.textContent = on ? '❚❚' : '▶';
+  els.play.classList.toggle('playing', on);
   els.play.setAttribute('aria-label', on ? 'Pause' : 'Play the day');
   els.play.setAttribute('aria-pressed', String(on));
 }
@@ -808,6 +861,7 @@ window.addEventListener('keydown', (e) => {
 scenePromise
   .then((s) => {
     s.onTap(onSkyTap);
+    new ResizeObserver(() => layoutStage({ animate: false })).observe(els.stage);
     if (!els.empty.hidden) showEmptyStage();
   })
   .catch(() => {});

@@ -47,6 +47,7 @@
  * @property {{ type: 'date'|'none' }} query
  * @property {{ url: string|null, forward: number[], up: number[], credit?: string }} model
  *           forward/up: model-space axes that correspond to the body boresight/bodyUp
+ * @property {boolean} [rows]  list the photos as rows with room for text, not as tiles
  * @property {() => Promise<object>} defaultQuery
  * @property {(query: object) => Promise<Photo[]>} listPhotos
  * @property {(photoId: string) => Promise<Observation>} getObservation

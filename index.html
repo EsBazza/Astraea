@@ -21,13 +21,13 @@
     <div class="app">
       <aside class="panel" aria-label="Catalogue">
         <header class="brand">
-          <h1>Mission Replay</h1>
+          <h1>Astraeya <span>Mission Replay</span></h1>
         </header>
-        <nav id="mission-picker" class="missions" role="tablist" aria-label="Source"></nav>
+        <nav id="mission-picker" class="missions" aria-label="Source"></nav>
         <p id="mission-blurb" class="blurb"></p>
         <div id="gallery-controls" class="gallery-controls"></div>
         <div id="notable" class="notable" hidden></div>
-        <div id="gallery" class="gallery" aria-live="polite"></div>
+        <div id="gallery" class="gallery"></div>
         <details class="credits">
           <summary>Sources</summary>
           <ul>
@@ -72,14 +72,17 @@
         </div>
 
         <div id="timeline" class="timeline" hidden>
-          <button type="button" id="btn-play" class="btn icon" aria-label="Play the day">▶</button>
+          <button type="button" id="btn-play" class="btn icon" aria-label="Play the day">
+            <svg class="i-play" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" /></svg>
+            <svg class="i-pause" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" /></svg>
+          </button>
           <input type="range" id="timeline-range" min="0" max="0" step="1" value="0" aria-label="Photo time" />
           <output id="timeline-out" for="timeline-range"></output>
           <button type="button" id="btn-speed" class="btn speed" aria-label="Playback speed">1×</button>
         </div>
 
         <div id="orbitbar" class="orbitbar" hidden>
-          <div class="orbit-label"><label for="orbit-range">Hubble's orbit around the exposure</label><span id="orbit-summary"></span></div>
+          <div class="orbit-label"><label for="orbit-range">Hubble's orbit</label><span id="orbit-summary"></span></div>
           <div class="orbit-vis" id="orbit-vis" aria-hidden="true"></div>
           <input type="range" id="orbit-range" min="-48" max="48" step="1" value="0" />
           <output id="orbit-out" for="orbit-range"></output>

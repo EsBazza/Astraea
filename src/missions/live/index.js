@@ -117,6 +117,7 @@ export default {
   label: 'Live',
   subtitle: 'Where Hubble is right now, and when it passes over you.',
   query: { type: 'observer' },
+  rows: true, // few items, with a sentence each
   places: planets.places,
   model: {
     url: '/models/hubble.glb',

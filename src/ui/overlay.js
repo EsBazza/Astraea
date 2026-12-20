@@ -28,13 +28,17 @@ function button(label, className, onClick) {
   return b;
 }
 
-export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit }) {
+export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit, onLayout, neighbour }) {
   let pending = null; // Promise<HTMLImageElement|null>
   let obsShown = null;
   // Compare: the photo is clipped at a divider so the 3D view shows beside it.
   // Kept across in-place reveals (day-slider scrubbing).
   let comparing = false;
   let split = 50; // % of the stage width where the photo starts
+  // The card stays the way the user left it from one picture to the next. On
+  // phones it would cover the image, so it starts collapsed there.
+  let collapsed = window.matchMedia('(max-width: 820px)').matches;
+  let reopen = false; // the comparison put the card away: bring it back afterwards
 
   function setSplit(v) {
     split = Math.min(98, Math.max(2, v));
@@ -91,8 +95,12 @@ export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit })
     if (on) {
       root.append(compareUi());
       setSplit(split);
-      const c = root.querySelector('.card');
-      if (c && !c.classList.contains('collapsed')) c.querySelector('.card-head .btn').click(); // out of the way
+      if (!collapsed) {
+        setCollapsed(true); // out of the way
+        reopen = true;
+      }
+    } else if (reopen) {
+      setCollapsed(false);
     }
     const b = root.querySelector('.btn-compare');
     if (b) {
@@ -100,6 +108,23 @@ export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit })
       b.setAttribute('aria-pressed', String(on));
     }
     onCompare && onCompare(on);
+    onLayout && onLayout();
+  }
+
+  function setCollapsed(on) {
+    collapsed = on;
+    reopen = false;
+    const c = root.querySelector('.card');
+    if (c) applyCollapsed(c);
+    onLayout && onLayout();
+  }
+  function applyCollapsed(c) {
+    c.classList.toggle('collapsed', collapsed);
+    const b = c.querySelector('.btn-collapse');
+    b.textContent = collapsed ? '+' : '–';
+    b.setAttribute('aria-label', collapsed ? 'Show details' : 'Hide details');
+    b.setAttribute('aria-expanded', String(!collapsed));
+    b.title = b.getAttribute('aria-label');
   }
 
   function card(obs, imgOk) {
@@ -114,13 +139,18 @@ export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit })
       el('div', 'eyebrow', [obs.extras.satelliteName, obs.extras.instrument].filter(Boolean).join(' · ')),
       el('h2', null, obs.extras.target || 'Image'),
     );
-    const collapse = button('–', 'btn icon', () => {
-      const on = c.classList.toggle('collapsed');
-      collapse.textContent = on ? '+' : '–';
-      collapse.setAttribute('aria-label', on ? 'Show details' : 'Hide details');
-    });
-    collapse.setAttribute('aria-label', 'Hide details');
-    head.append(titles, collapse);
+    const tools = el('div', 'card-tools');
+    for (const [step, sign, name] of [[-1, '‹', 'Previous'], [1, '›', 'Next']]) {
+      const to = neighbour && neighbour(step);
+      if (!to) continue;
+      const b = button(sign, 'btn icon', () => to.open());
+      b.disabled = !to.open;
+      b.setAttribute('aria-label', to.title ? `${name}: ${to.title}` : `${name} (none)`);
+      if (to.title) b.title = b.getAttribute('aria-label');
+      tools.append(b);
+    }
+    tools.append(button('–', 'btn icon btn-collapse', () => setCollapsed(!collapsed)));
+    head.append(titles, tools);
 
     // body: data sheet, then notes
     const body = el('div', 'card-body');
@@ -174,8 +204,7 @@ export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit })
     }
 
     c.append(head, body, actions);
-    // on phones the card would cover the image: start collapsed
-    if (window.matchMedia('(max-width: 820px)').matches) collapse.click();
+    applyCollapsed(c);
     return c;
   }
 
@@ -232,6 +261,7 @@ export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit })
     },
     hide() {
       if (comparing) setComparing(false);
+      else if (reopen) setCollapsed(false);
       root.classList.remove('shown');
       root.hidden = true;
       root.replaceChildren();

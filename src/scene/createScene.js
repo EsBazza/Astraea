@@ -361,6 +361,13 @@ export async function createScene(container) {
     return { ...poses, wide, pov };
   }
 
+  /** Vertical FOV that fits a whole sky picture in the frame, with a margin. */
+  function pictureFov(image) {
+    const wDeg = (image.width * image.arcsecPerPx) / 3600;
+    const hDeg = (image.height * image.arcsecPerPx) / 3600;
+    return Math.max(hDeg, wDeg / (camera.aspect || 1.6)) * 1.12;
+  }
+
   /**
    * With registered sky layers, end on the picture: zoom in two stages (survey
    * patch, then the picture filling the frame), rolled to the picture's own up.
@@ -377,11 +384,7 @@ export async function createScene(container) {
       const pov = { ...poses.pov, fov: poses.pov.fov * 1.5, up: north.clone() };
       return { ...poses, wide, pov };
     }
-    const aspect = camera.aspect || 1.6;
-    const wDeg = (image.width * image.arcsecPerPx) / 3600;
-    const hDeg = (image.height * image.arcsecPerPx) / 3600;
-    // vertical FOV that fits the whole picture, with a margin
-    const fitFov = Math.max(hDeg, wDeg / aspect) * 1.12;
+    const fitFov = pictureFov(image);
     const imageUp = j2000ToThree(skyPatchBasis(image.ra, image.dec, image.rotationDeg).up);
     const wide = {
       position: poses.pov.position.clone(),
@@ -564,7 +567,10 @@ export async function createScene(container) {
     // fills the width, so the instrument view must span the photo's field across
     // the width too, or the 3D view and the photo won't line up.
     const photoFit = !obs.extras.revealMode && !obs.extras.zoomFovs && !obs.extras.skyLayers;
-    if (photoFit) poses.pov.fov = containFov(obs.extras.fovDeg);
+    const picture = !obs.extras.zoomFovs && (obs.extras.skyLayers || []).find((l) => l.kind === 'image');
+    const finalFov = photoFit ? obs.extras.fovDeg : poses.pov.fov;
+    const fitPov = picture ? () => pictureFov(picture) : () => containFov(finalFov);
+    poses.pov.fov = fitPov();
     if (track) poses.orbitView = orbitViewPose(track, satPos, earth.radius, preset.kmPerUnit);
     camera.up.copy(poses.up);
     controls.target.copy(poses.overview.target);
@@ -581,7 +587,7 @@ export async function createScene(container) {
       modelSizeKm: preset.modelSize * preset.kmPerUnit, // drawn size of the (enlarged) model
       surfacePhoto: null,
       photoDisk: null,
-      photoFit,
+      fitPov, // the final view's FOV for the current frame
       satPos: satPos.clone(),
       scrubLine: null,
       layersLoaded, // Promise<{ kind, ok }[]>
@@ -652,7 +658,10 @@ export async function createScene(container) {
     const pose = current.poses[name];
     applyPose(camera, pose);
     controls.target.copy(pose.target);
-    current.sat.setOpacity(name === 'pov' ? 0 : 1);
+    // the instrument looks out from the spacecraft, so the model is hidden there
+    // (unless the spacecraft itself is the subject, as in the live view)
+    const hidden = name === 'pov' && current.poses.shots.some((p) => p.fadeModel);
+    current.sat.setOpacity(hidden ? 0 : 1);
     setLabels(name !== 'pov' || keepLabels());
     setAnnotations(name !== 'pov');
     setEarthVisible(!(name === 'pov' && current.obs.extras.belowHorizon));
@@ -794,7 +803,7 @@ export async function createScene(container) {
     tapCallback({
       dirJ2000: threeToJ2000(ray.direction.clone().normalize()),
       earth: earthHit,
-      degPerPx: camera.fov / r.height,
+      degPerPx: camera.fov / (r.height - insets.top - insets.bottom),
     });
   });
 
@@ -1013,18 +1022,55 @@ export async function createScene(container) {
   }
   renderer.setAnimationLoop(frame);
 
+  // Panels (the details card, sliders) cover part of the stage. The camera frames
+  // what is left; the scene simply runs on underneath the panels.
+  const insets = { top: 0, right: 0, bottom: 0 }; // px
+  let insetGoal = { ...insets };
+  let insetTween = null;
+  function frameStage() {
+    const { clientWidth: w, clientHeight: h } = container;
+    if (!w || !h) return;
+    const fw = Math.max(w * 0.4, w - insets.right);
+    const fh = Math.max(h * 0.3, h - insets.top - insets.bottom);
+    camera.aspect = fw / fh;
+    if (fw < w || fh < h) camera.setViewOffset(fw, fh, 0, -insets.top, w, h);
+    else camera.clearViewOffset();
+    if (current) {
+      // keep the whole picture in the frame, and any zoom the user has added
+      const before = current.poses.pov.fov;
+      current.poses.pov.fov = current.fitPov();
+      if (atPov && !anim) camera.fov *= current.poses.pov.fov / before;
+    }
+    camera.updateProjectionMatrix();
+  }
+  /**
+   * @param {{ top: number, right: number, bottom: number }} next  covered strips, in px
+   * @param {{ duration?: number, onChange?: (i: { top: number, right: number, bottom: number }) => void }} [opts]
+   */
+  function setInsets(next, { duration = 0.7, onChange } = {}) {
+    const same = Object.keys(insetGoal).every((k) => next[k] === insetGoal[k]);
+    if (same && (duration || !insetTween)) return;
+    insetGoal = { ...next };
+    if (insetTween) insetTween.kill();
+    insetTween = null;
+    const apply = () => {
+      frameStage();
+      onChange && onChange(insets);
+    };
+    if (!duration) {
+      Object.assign(insets, next);
+      apply();
+      return;
+    }
+    insetTween = gsap.to(insets, { ...next, duration, ease: 'power2.inOut', onUpdate: apply, onComplete: () => (insetTween = null) });
+  }
+
   function resize() {
     const { clientWidth: w, clientHeight: h } = container;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     labelRenderer.setSize(w, h);
-    camera.aspect = w / h;
-    // keep the instrument view matched to the photo after a rotation or resize
-    if (current && current.photoFit) {
-      current.poses.pov.fov = containFov(current.obs.extras.fovDeg);
-      if (atPov && !anim) camera.fov = current.poses.pov.fov;
-    }
-    camera.updateProjectionMatrix();
+    frameStage();
   }
   new ResizeObserver(resize).observe(container);
   resize();
@@ -1047,6 +1093,7 @@ export async function createScene(container) {
       return skyOnly;
     },
     flyIn,
+    setInsets,
     stopAnim,
     setConstellations(v) {
       for (const w of worlds.values()) w.sky.setConstellations(v);

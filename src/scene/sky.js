@@ -594,6 +594,7 @@ void main() {
       group.position.copy(camera.position);
       // moon labels crowd the planet in wide views; show them in the telescope only
       const zoomed = camera.fov < 2;
+      targetLabel.visible = !zoomed; // the target fills the view: its name would sit on top of it
       bodyGroup.traverse((o) => {
         if (o.userData.telescopeOnly) o.visible = zoomed;
       });

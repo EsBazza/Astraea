@@ -57,7 +57,8 @@ export default {
   query: {
     type: 'search',
     placeholder: 'Target, e.g. M57',
-    emptyLabel: 'Name a target to list Hubble’s images of it.',
+    emptyLabel: 'Search for a target, or pick one above, to list Hubble’s images of it.',
+    examples: ['M57', 'M51', 'M16', 'NGC 6302', 'M87'],
     loadingText: 'Querying the Hubble Legacy Archive',
     requireQuery: true,
   },
