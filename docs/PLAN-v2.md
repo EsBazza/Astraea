@@ -209,6 +209,8 @@ A Space-Track account. The user runs the script once, or gives the credentials f
   - Only open item: deploy, on hold by decision. Space-Track redistribution terms must be confirmed before any public deploy.
 - **V6 done early** (2026-11-28): Space-Track history fetched once, all 17 targets on historical element sets, local-only.
 
+- **Maintenance** (2026-12-20): Vite 8 and Vitest 5, tests for every `/api` function, and `api/nasa-image` removed (unused since V3 switched to ESA/Hubble pictures).
+
 ## Order and milestones
 | # | Milestone | Depends on |
 |---|---|---|

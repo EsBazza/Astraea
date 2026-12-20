@@ -26,7 +26,7 @@ See `PLAN.md` for the brief and `docs/FINDINGS.md` for everything verified about
 ```sh
 npm install
 npm run dev        # http://localhost:5173  (the /api functions run inside Vite)
-npm test           # frame math + regression tests against saved API samples
+npm test           # frame math, missions, and the /api functions against saved samples (offline)
 npm run build      # static build in dist/
 ```
 
@@ -47,6 +47,7 @@ No API key is needed. `.env.example` lists `NASA_API_KEY` only for an optional a
 api/                 Vercel functions (also mounted in Vite dev): EPIC list/images, MAST, TLE; allow-listed, cached
 src/missions/        one folder per mission, implementing listPhotos/getObservation (types.js)
 src/scene/           renders any Observation: Earth, sky, Sun/Moon, satellite, pointing, fly-in
+tests/api/           tests for api/ (kept out of api/, where Vercel would deploy them)
 src/math/frames.js   the only J2000 -> Three.js conversion (+ tests)
 scripts/             resolve-hubble.mjs: pre-resolves Hubble observation records from MAST
 ```
