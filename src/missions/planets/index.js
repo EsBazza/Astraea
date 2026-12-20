@@ -61,6 +61,14 @@ function sunImageUrl(time, px, arcsecPerPx) {
   return `/api/sun?${q}`;
 }
 
+// SDO images start in 2010 (api/sun.js has the same limit) and there are none of the future.
+const SDO_START = Date.UTC(2010, 4, 1);
+export const hasSunImage = (time) => time.getTime() >= SDO_START && time.getTime() <= Date.now() + 3600000;
+const SUN_COLOR = '#ffdf9e';
+const SUN_DISC_THUMB = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#06080b"/><circle cx="60" cy="60" r="47" fill="${SUN_COLOR}"/></svg>`,
+)}`;
+
 const fmtUtc = (d) => d.toISOString().replace('T', ' ').replace(/:\d\d\.\d+Z$/, ' UTC');
 const fmtAngle = (arcsec) => (arcsec >= 120 ? `${(arcsec / 60).toFixed(1)}′` : `${arcsec.toFixed(1)}″`);
 
@@ -113,10 +121,12 @@ export default {
 
   prefetch(photoId) {
     if (photoId !== 'sun') return;
+    const time = new Date(this._lastQuery ? this._lastQuery.t : Date.now());
+    if (!hasSunImage(time)) return;
     // the Sun image takes a few seconds to render server-side
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.src = sunImageUrl(new Date(this._lastQuery ? this._lastQuery.t : Date.now()), 1024, 2.5);
+    img.src = sunImageUrl(time, 1024, 2.5);
   },
 
   async listPhotos(query) {
@@ -131,7 +141,7 @@ export default {
           title: b.name,
           subtitle: up ? `${Math.round(s.hz.altitude)}° up` : 'below horizon',
           timestamp: s.time,
-          thumbUrl: b.id === 'sun' ? sunImageUrl(s.time, 160, 15) : await globeThumb(`/textures/planets/${b.tex}.jpg`, phase),
+          thumbUrl: b.id === 'sun' ? (hasSunImage(s.time) ? sunImageUrl(s.time, 160, 15) : SUN_DISC_THUMB) : await globeThumb(`/textures/planets/${b.tex}.jpg`, phase),
           imageUrl: null,
         };
       }),
@@ -161,7 +171,22 @@ export default {
     let systemFovDeg = null;
     const notes = [];
 
-    if (body.id === 'sun') {
+    const sunPhoto = body.id === 'sun' && hasSunImage(time);
+    if (body.id === 'sun' && !sunPhoto) {
+      // No image for this date: a plain disc of the right size, and the caption says so.
+      const ax = A.RotationAxis('Sun', time);
+      skyBodies.push({
+        name: body.name,
+        centerKm,
+        radiusKm: body.radiusKm,
+        selfLit: true,
+        color: SUN_COLOR,
+        pole: { ra: ax.ra * 15, dec: ax.dec },
+        spinDeg: ax.spin,
+        lightDirJ2000: dirJ,
+      });
+      fovDeg = 0.75;
+    } else if (body.id === 'sun') {
       // Real image, solar north up; rotate by the solar pole's position angle.
       const pole = A.RotationAxis('Sun', time).north;
       const pa = positionAngle([pole.x, pole.y, pole.z], s.raDeg, s.dec);
@@ -266,11 +291,11 @@ export default {
         revealMode: 'sky',
         imageCaption:
           body.id === 'sun'
-            ? 'Solar Dynamics Observatory image (AIA 171 Å) nearest to this time, via Helioviewer. Never look at the Sun through a telescope without a proper solar filter. Scroll to change magnification.'
+            ? `${sunPhoto ? 'Solar Dynamics Observatory image (AIA 171 Å) nearest to this time, via Helioviewer.' : 'There is no Solar Dynamics Observatory image for this date (they run from May 2010 to now), so the Sun is drawn as a plain disc at its true apparent size.'} Never look at the Sun through a telescope without a proper solar filter. Scroll to change magnification.`
             : 'Position, size, phase and spin axis are computed for this time and place; the surface is a texture map, not a photograph. Scroll to change magnification.',
         credit:
           body.id === 'sun'
-            ? 'NASA/SDO and the AIA science team, via Helioviewer.org. Positions: astronomy-engine.'
+            ? `${sunPhoto ? 'NASA/SDO and the AIA science team, via Helioviewer.org. ' : ''}Positions: astronomy-engine.`
             : 'Texture: Solar System Scope (CC BY 4.0). Positions: astronomy-engine.',
         metadata: [
           ['Observer', `${query.place} (${fmtDeg(query.lat)}°, ${fmtDeg(query.lon)}°)`],

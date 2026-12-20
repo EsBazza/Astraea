@@ -12,17 +12,18 @@ const SEARCH_DAYS = 3;
 const VALID_DAYS = 14;
 const TRACK_MINUTES = 48;
 
-let sat = null; // { satrec, epoch, propagate, gstime }
+let sat = null; // { tle, satrec, epoch, propagate, gstime }
 let lastQuery = null;
 let lastQueryLive = false; // the list was made for "now": its first item follows the clock
 const passCache = new Map(); // id -> pass
 
 async function loadSat() {
-  if (!sat) {
-    const [{ twoline2satrec, propagate, gstime }, tle] = await Promise.all([import('satellite.js'), loadCurrentTle()]);
+  const [{ twoline2satrec, propagate, gstime }, tle] = await Promise.all([import('satellite.js'), loadCurrentTle()]);
+  // rebuilt when the elements change: the built-in ones give way to current ones
+  if (!sat || sat.tle !== tle) {
     const satrec = twoline2satrec(tle.line1, tle.line2);
     const epoch = mjdToDate(satrec.jdsatepoch + (satrec.jdsatepochF || 0) - 2400000.5);
-    sat = { satrec, epoch, propagate, gstime };
+    sat = { tle, satrec, epoch, propagate, gstime };
   }
   return sat;
 }
@@ -162,6 +163,10 @@ export default {
     }
     if (near && !passes.length) {
       items[0].subtitle += ` · no passes above ${MIN_EL}° in ${SEARCH_DAYS} days here`;
+    } else if (!near) {
+      items[0].subtitle += sat.tle.fallback
+        ? ' · no pass times: current orbit data could not be loaded, try again in a minute'
+        : ` · pass times need a date within ${VALID_DAYS} days of today`;
     }
     return items;
   },
@@ -195,7 +200,9 @@ export default {
     const sun = sunPositionKm(t);
     const approxNotes =
       ageDays > VALID_DAYS
-        ? [`The orbital elements are ${Math.round(ageDays)} days from this time, so the position is only illustrative.`]
+        ? [
+            `${sat.tle.fallback ? 'Current orbit data could not be loaded. ' : ''}The orbital elements are ${Math.round(ageDays)} days from this time, so the position is only illustrative.`,
+          ]
         : [];
     const metadata = [
       ['Time', `${localTime(t)} your time · ${fmtUtc(t)}`],
@@ -211,7 +218,7 @@ export default {
         ['Can you see it?', pass.visible ? 'Yes: dark sky and a sunlit telescope. Look for a steady moving star.' : pass.daylight ? 'No, it is daytime there.' : 'No, Hubble is in Earth’s shadow.'],
       );
     }
-    metadata.push(['Orbit data', `CelesTrak (current elements, ${ageDays < 1 ? 'under a day' : Math.round(ageDays) + ' days'} from this time)`]);
+    metadata.push(['Orbit data', `CelesTrak (${sat.tle.fallback ? 'built-in copy' : 'current elements'}, ${ageDays < 1 ? 'under a day' : Math.round(ageDays) + ' days'} from this time)`]);
 
     return {
       missionId: 'live',

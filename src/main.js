@@ -254,7 +254,7 @@ function startLive(obs, mission) {
     const now = new Date();
     const p = mission.livePosition(now);
     if (!p) return;
-    scene.setCraftPosition(p, now);
+    scene.setCraftPosition(p, now, { follow: true });
     els.hudSub.textContent = `${now.toISOString().replace('T', ' ').slice(0, 19)} UTC · live`;
   }, 1000);
 }
@@ -398,6 +398,7 @@ async function selectMission(id, { date, photo, q, observer } = {}) {
   // Reset the stage when switching missions.
   if (scene) scene.stopAnim();
   overlay.hide();
+  showError(null); // its Retry belongs to the previous mission
   els.hud.hidden = true;
   els.debug.hidden = true;
   els.empty.hidden = false;
@@ -530,6 +531,13 @@ async function selectPhoto(photoId, { fly = true } = {}) {
     updateHud(current);
     setupTimeline();
     startLive(obs, mission);
+    current.layersLoaded.then((layers) => {
+      // a replay that ends on the sky has nothing to show without its picture
+      if (scene.current !== current || state.mission !== mission || state.photoId !== photoId) return;
+      if (layers.some((l) => l.kind === 'image' && !l.ok)) {
+        showError('The picture could not be loaded, so only the sky around it is shown.', () => selectPhoto(photoId));
+      }
+    });
     els.photoToggle.hidden = !obs.extras.surfacePhoto;
     prefetchNeighbours(photoId);
     if (DEBUG) {

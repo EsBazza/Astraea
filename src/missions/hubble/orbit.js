@@ -11,7 +11,9 @@ const TLE_VALID_DAYS = 14;
 const TRACK_MINUTES = 48;
 const MS_DAY = 86400000;
 
+const RETRY_MS = 60000; // after a failure, how long the built-in elements stand in
 let currentTle = null;
+let retryAt = Infinity;
 // Built-in fallback if /api/tle is unreachable (CelesTrak, 2026-11-28). Old
 // observations already use illustrative positions; for "now" it drifts by a
 // few km a day, so it only stands in until the server answers again.
@@ -23,10 +25,14 @@ const FALLBACK_TLE = {
 };
 
 export function loadCurrentTle() {
+  if (Date.now() >= retryAt) {
+    currentTle = null; // try the server again
+    retryAt = Infinity;
+  }
   if (!currentTle) {
     currentTle = getJson('/api/tle?catnr=20580', { timeoutMs: 25000 }).catch((err) => {
       console.warn('Current orbit unavailable, using the built-in elements', err);
-      currentTle = null; // try the server again next time
+      retryAt = Date.now() + RETRY_MS;
       return FALLBACK_TLE;
     });
   }

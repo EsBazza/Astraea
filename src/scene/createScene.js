@@ -9,7 +9,7 @@ import { createSky, label, makeRingTexture } from './sky.js';
 import { createSunMoon } from './sunMoon.js';
 import { createSatellite } from './satellite.js';
 import { resolvePointing, createPointingVisual, pointingDiagnostics } from './pointing.js';
-import { animatePoses, applyPose, currentPose } from './flyIn.js';
+import { animatePoses, applyPose, currentPose, followCraft } from './flyIn.js';
 import { measureDisk } from './photoCalibration.js';
 import gsap from 'gsap';
 
@@ -391,6 +391,24 @@ export async function createScene(container) {
     return { position, target: new THREE.Vector3(), fov: 40, up };
   }
 
+  /** Start a fresh per-observation group; cached satellites are detached, not disposed. */
+  function resetDynamic() {
+    // CSS2D labels only clean up after themselves when removed directly, so
+    // take their elements off the page here or they stay stuck on screen.
+    for (const s of satCache.values()) {
+      dynamic.remove(s.pivot);
+      s.pivot.traverse((o) => o.isCSS2DObject && o.element.remove());
+    }
+    scene.remove(dynamic);
+    dynamic.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) [].concat(o.material).forEach((m) => m.dispose());
+      if (o.isCSS2DObject) o.element.remove();
+    });
+    dynamic = new THREE.Group();
+    scene.add(dynamic);
+  }
+
   /**
    * Render an observation. Returns diagnostics for the UI.
    * @param {import('../missions/types.js').Observation} obs
@@ -430,19 +448,7 @@ export async function createScene(container) {
     sat.nameLabel.element.textContent = `${obs.extras.satelliteName}${sat.isPlaceholder ? ' (placeholder model)' : ''}`;
     sat.nameLabel.visible = !model.none; // the observer is labelled by its surface marker
 
-    // Per-observation objects (cached satellites are detached first, not disposed)
-    for (const s of satCache.values()) {
-      dynamic.remove(s.pivot);
-      s.pivot.traverse((o) => o.isCSS2DObject && o.element.remove());
-    }
-    scene.remove(dynamic);
-    dynamic.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) [].concat(o.material).forEach((m) => m.dispose());
-      if (o.isCSS2DObject) o.element.remove();
-    });
-    dynamic = new THREE.Group();
-    scene.add(dynamic);
+    resetDynamic();
     dynamic.add(sat.pivot);
 
     const visual = createPointingVisual({
@@ -507,7 +513,7 @@ export async function createScene(container) {
       annotations.push(gt);
     }
 
-    sky.setLayers(obs.extras.skyLayers || []);
+    const layersLoaded = sky.setLayers(obs.extras.skyLayers || []);
     sky.setBodies(obs.extras.skyBodies || []);
     sky.setMarkers(obs.extras.skyMarkers || []);
     let poses = computePoses(satPos, pointing.dir, visual.lookTarget, preset, earth.radius, obs.extras.fovDeg);
@@ -543,6 +549,7 @@ export async function createScene(container) {
       photoFit,
       satPos: satPos.clone(),
       scrubLine: null,
+      layersLoaded, // Promise<{ kind, ok }[]>
     };
     // Don't block on the photo: Blue Marble shows first, the photo fades in.
     applySurfacePhoto(w, obs, satPos);
@@ -653,7 +660,9 @@ export async function createScene(container) {
         }
       },
     });
-    await anim.promise;
+    const flight = anim;
+    await flight.promise;
+    if (anim !== flight) return; // interrupted: something else has the camera now
     anim = null;
     atPov = true;
     setAnnotations(false);
@@ -663,10 +672,14 @@ export async function createScene(container) {
   const EARTH_R_KM = 6378.137;
   const blockedFrom = (posKm, dirJ2000) => !!raySphere(posKm, dirJ2000, EARTH_R_KM);
 
-  /** Move the spacecraft (and turn Earth) without rebuilding the scene. */
-  function setCraftPosition(posKm, time) {
+  /**
+   * Move the spacecraft (and turn Earth) without rebuilding the scene.
+   * With `follow`, the final close-up moves with it; Free look stays put.
+   */
+  function setCraftPosition(posKm, time, { follow = false } = {}) {
     if (!current || !world) return null;
     const p = j2000ToThree(posKm).multiplyScalar(1 / world.preset.kmPerUnit);
+    if (follow && atPov) followCraft(camera, controls.target, current.sat.pivot.position, p);
     current.sat.pivot.position.copy(p);
     if (time) world.earth.setGmst(gmstRad(time));
     return p;
@@ -819,10 +832,9 @@ export async function createScene(container) {
     useWorld(w);
     stopAnim();
     current = null;
-    scene.remove(dynamic);
-    dynamic = new THREE.Group();
-    scene.add(dynamic);
+    resetDynamic();
     w.earth.group.visible = false;
+    w.sunMoon.update(); // no Moon left over from a planet view
     w.sky.setLayers([]);
     w.sky.setBodies([]);
     w.sky.setMarkers([]);

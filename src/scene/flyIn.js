@@ -29,6 +29,22 @@ export function currentPose(camera, targetHint) {
   return { position: camera.position.clone(), target: target.clone(), fov: camera.fov, up: camera.up.clone() };
 }
 
+/**
+ * Carry the camera along with a craft moving from `from` to `to` (both relative
+ * to Earth's centre). The view turns with the orbit, so the craft stays framed
+ * and the camera keeps its height above the ground.
+ * @param {THREE.PerspectiveCamera} camera
+ * @param {THREE.Vector3} target  the point the camera looks at (moved too)
+ */
+export function followCraft(camera, target, from, to) {
+  const q = new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
+  const climb = to.clone().sub(from.clone().applyQuaternion(q)); // change in altitude
+  camera.position.applyQuaternion(q).add(climb);
+  target.applyQuaternion(q).add(climb);
+  camera.quaternion.premultiply(q);
+  camera.up.applyQuaternion(q);
+}
+
 const tmpA = new THREE.Vector3();
 const tmpB = new THREE.Vector3();
 

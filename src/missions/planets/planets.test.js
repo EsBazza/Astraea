@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as A from 'astronomy-engine';
-import { positionAngle, BODIES } from './index.js';
+import planets, { positionAngle, BODIES, hasSunImage } from './index.js';
 
 describe('planets geometry', () => {
   it('solar P angle (tilt of the Sun’s axis on the sky) stays within ±26.3° over a year', () => {
@@ -42,6 +42,32 @@ describe('planets geometry', () => {
     for (const k of ['io', 'europa', 'ganymede', 'callisto']) {
       const r = Math.hypot(jm[k].x, jm[k].y, jm[k].z) * 149597870.7;
       expect(r / 71492, k).toBeLessThan(27.5);
+    }
+  });
+});
+
+describe('the Sun', () => {
+  const at = async (t) => {
+    planets._lastQuery = { t, lat: 14.6, lon: 121, place: 'Manila' };
+    return (await planets.getObservation('sun')).extras;
+  };
+
+  it('is the SDO image when there is one', async () => {
+    const x = await at('2024-05-11T04:00:00Z');
+    expect(x.skyLayers.map((l) => l.kind)).toEqual(['image']);
+    expect(x.skyBodies).toHaveLength(0);
+    expect(x.imageCaption).toContain('nearest to this time');
+  });
+
+  it('is a plain disc, and says so, before SDO and in the future', async () => {
+    for (const t of ['1999-08-11T10:00:00Z', new Date(Date.now() + 30 * 86400000).toISOString()]) {
+      expect(hasSunImage(new Date(t))).toBe(false);
+      const x = await at(t);
+      expect(x.skyLayers).toHaveLength(0);
+      expect(x.skyBodies).toHaveLength(1);
+      expect(x.skyBodies[0].selfLit).toBe(true);
+      expect(x.imageCaption).toContain('plain disc');
+      expect(x.credit).not.toContain('SDO');
     }
   });
 });

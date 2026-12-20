@@ -361,15 +361,21 @@ void main() {
         const sys = new THREE.Group();
         sys.renderOrder = -6;
 
-        const planet = new THREE.Mesh(new THREE.SphereGeometry(b.radiusKm * s, 96, 48), litMaterial(0x888888, L));
+        const planet = new THREE.Mesh(
+          new THREE.SphereGeometry(b.radiusKm * s, 96, 48),
+          // selfLit: the Sun, when there is no photo of it for the date
+          b.selfLit ? new THREE.MeshBasicMaterial({ color: b.color }) : litMaterial(0x888888, L),
+        );
         planet.position.copy(j2000ToThree(b.centerKm).multiplyScalar(s));
         planet.quaternion.copy(bodyQuaternion(b.pole, b.spinDeg));
         planet.scale.set(1, 1 - (b.flattening || 0), 1);
-        bodyLoader.load(b.texture, (tex) => {
-          tex.colorSpace = THREE.SRGBColorSpace;
-          planet.material.uniforms.map.value = tex;
-          planet.material.uniforms.hasMap.value = 1;
-        });
+        if (b.texture) {
+          bodyLoader.load(b.texture, (tex) => {
+            tex.colorSpace = THREE.SRGBColorSpace;
+            planet.material.uniforms.map.value = tex;
+            planet.material.uniforms.hasMap.value = 1;
+          });
+        }
         sys.add(planet);
 
         if (b.rings) {
@@ -415,7 +421,8 @@ void main() {
     },
     /**
      * Replace the sky image layers. Earlier layers draw underneath later ones.
-     * @returns {Promise<void>} resolves when all textures have loaded (or failed)
+     * @returns {Promise<{ kind: string, ok: boolean }[]>} resolves when all textures
+     *   have loaded (or failed); layers replaced in the meantime count as ok
      */
     setLayers(layers = []) {
       const token = ++layerToken;
@@ -453,7 +460,7 @@ void main() {
             }
             if (token !== layerToken) {
               tex.dispose();
-              return;
+              return { kind: layer.kind, ok: true };
             }
             tex.colorSpace = THREE.SRGBColorSpace;
             tex.anisotropy = 8;
@@ -466,8 +473,10 @@ void main() {
               if (k < 1 && token === layerToken) requestAnimationFrame(fade);
             };
             fade();
+            return { kind: layer.kind, ok: true };
           } catch (err) {
             console.warn('Sky layer failed to load', layer.url, err);
+            return { kind: layer.kind, ok: token !== layerToken };
           }
         }),
       );
