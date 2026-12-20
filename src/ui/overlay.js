@@ -1,4 +1,5 @@
 /** Photo reveal and the details card. */
+import { el, button } from './dom.js';
 
 function loadFirst(urls) {
   return new Promise((resolve, reject) => {
@@ -12,20 +13,6 @@ function loadFirst(urls) {
     };
     tryAt(0);
   });
-}
-
-const el = (tag, className, text) => {
-  const n = document.createElement(tag);
-  if (className) n.className = className;
-  if (text !== undefined) n.textContent = text;
-  return n;
-};
-
-function button(label, className, onClick) {
-  const b = el('button', className, label);
-  b.type = 'button';
-  b.addEventListener('click', onClick);
-  return b;
 }
 
 export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit, onLayout, neighbour }) {
@@ -167,6 +154,7 @@ export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit, o
     if (obs.extras.credit) body.append(el('p', 'caption', `Credit: ${obs.extras.credit}`));
 
     // actions
+    const { still } = obs.extras;
     const actions = el('div', 'actions');
     const share = button('Share', 'btn quiet', async () => {
       const url = location.href; // encodes source, date/search and image
@@ -183,7 +171,7 @@ export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit, o
       }
       setTimeout(() => (share.textContent = 'Share'), 1600);
     });
-    actions.append(button('Replay', 'btn primary', onReplay), button('Free look', 'btn', onExplore));
+    if (!still) actions.append(button('Replay', 'btn primary', onReplay), button('Free look', 'btn', onExplore));
     const { comparison } = obs.extras;
     if (comparison || (imgOk && obs.extras.revealMode !== 'sky' && obs.extras.surfacePhoto)) {
       const cmp = button(comparing ? 'Done' : sides(obs).button, 'btn btn-compare', () => setComparing(!comparing));
@@ -204,6 +192,7 @@ export function createOverlay(root, { onReplay, onExplore, onCompare, onSplit, o
     }
 
     c.append(head, body, actions);
+    if (still) head.after(el('p', 'note warn card-note', still.note)); // why there is no Replay: also on a collapsed card
     applyCollapsed(c);
     return c;
   }

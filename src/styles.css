@@ -495,6 +495,8 @@ input[type='datetime-local'].search-input { color-scheme: dark; }
 .card dd { margin: 0; font: 12px/1.45 var(--mono); overflow-wrap: anywhere; }
 .card .caption { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
 .card .note { margin: 12px 0 0; }
+.card .card-note { margin: 0; padding: 12px 16px 0; }
+.card.collapsed .card-note { padding: 0 16px 12px; }
 .card .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 12px 12px 16px; border-top: 1px solid var(--rule); }
 .card .actions .spacer { flex: 1; }
 .card.collapsed .card-body,

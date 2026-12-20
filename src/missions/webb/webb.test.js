@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import webb from './index.js';
 import { CURATED, TARGETS } from './targets.js';
 import { resolvePointing } from '../../scene/pointing.js';
+import { pictureCentre } from '../../data/hips.js';
 import { angleDeg, radecToDir, threeToJ2000 } from '../../math/frames.js';
 import * as THREE from 'three';
 
@@ -41,7 +42,8 @@ describe.each(TARGETS.map((t) => [t.id, t]))('webb %s', (id, t) => {
     const obs = await webb.getObservation(id);
     const { modelQuat } = resolvePointing(obs, webb.model);
     const axis = (v) => threeToJ2000(new THREE.Vector3(...v).applyQuaternion(modelQuat));
-    expect(angleDeg(axis(webb.model.forward), radecToDir(t.ra, t.dec))).toBeLessThan(0.01);
+    const { ra, dec } = pictureCentre(t);
+    expect(angleDeg(axis(webb.model.forward), radecToDir(ra, dec))).toBeLessThan(1e-4);
     const toSun = obs.extras.sun.map((v, i) => v - obs.satellitePosition[i]);
     // the underside leans to the Sun as far as the pointing allows
     expect(angleDeg(axis([0, -1, 0]), toSun)).toBeLessThan(45.6);

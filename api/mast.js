@@ -2,12 +2,14 @@
 // Only two operations are allowed:
 //   GET /api/mast?op=lookup&name=M42
 //       -> { name, ra, dec }   (degrees, via MAST's SIMBAD/NED name resolver)
-//   GET /api/mast?op=observations&ra=83.82&dec=-5.39[&from=MJD&to=MJD][&radius=0.1]
-//       -> { count, earliest: { obs_id, target_name, t_min, t_max, instrument_name, filters } | null }
+//   GET /api/mast?op=observations&ra=83.82&dec=-5.39[&from=MJD&to=MJD]
+//       -> { earliest: { obs_id, target_name, t_min, t_max, instrument_name, filters } | null }
 import { cached, upstream, query, sendJson, sendError, UpstreamError } from './_cache.js';
+import { findImages } from './_tap.js';
 
 const INVOKE = 'https://mast.stsci.edu/api/v0/invoke';
 const DAY = 24 * 3600 * 1000;
+const RADIUS_DEG = 0.1;
 
 async function invoke(request, timeoutMs = 45000) {
   const body = new URLSearchParams({ request: JSON.stringify(request) });
@@ -18,18 +20,6 @@ async function invoke(request, timeoutMs = 45000) {
     timeoutMs,
   });
   return res.json();
-}
-
-/** Science image rows only: drop combined mosaics, detection images and calibrations. */
-function scienceRows(rows) {
-  return rows.filter(
-    (r) =>
-      Number.isFinite(r.t_min) &&
-      !String(r.obs_id).startsWith('hst_skycell') &&
-      r.filters &&
-      !['detection', 'BLANK'].includes(r.filters) &&
-      !['DARK', 'BIAS', 'FLAT'].includes(r.target_name),
-  );
 }
 
 function num(q, key, { min = -Infinity, max = Infinity, optional = false } = {}) {
@@ -63,49 +53,12 @@ export default async function handler(req, res) {
     if (op === 'observations') {
       const ra = num(q, 'ra', { min: 0, max: 360 });
       const dec = num(q, 'dec', { min: -90, max: 90 });
-      const radius = num(q, 'radius', { min: 0.001, max: 1, optional: true }) ?? 0.1;
       const from = num(q, 'from', { min: 40000, max: 80000, optional: true });
       const to = num(q, 'to', { min: 40000, max: 80000, optional: true });
 
-      const key = `mast:obs:${ra.toFixed(4)}:${dec.toFixed(4)}:${radius}:${from}:${to}`;
-      const result = await cached(key, 7 * DAY, async () => {
-        const filters = [
-          { paramName: 'obs_collection', values: ['HST'] },
-          { paramName: 'dataproduct_type', values: ['image'] },
-          { paramName: 'intentType', values: ['science'] }, // drop darks/flats/biases
-        ];
-        if (from !== null && to !== null) filters.push({ paramName: 't_min', values: [{ min: from, max: to }] });
-        const json = await invoke({
-          service: 'Mast.Caom.Filtered.Position',
-          format: 'json',
-          params: {
-            columns: 'obs_id,target_name,s_ra,s_dec,t_min,t_max,instrument_name,filters',
-            filters,
-            position: `${ra}, ${dec}, ${radius}`,
-          },
-          pagesize: 500,
-          page: 1,
-        });
-        const rows = (json.data || []).filter(
-          // Skip combined "skycell" mosaics; we want a real exposure time.
-          (r) => Number.isFinite(r.t_min) && !String(r.obs_id).startsWith('hst_skycell'),
-        );
-        // Prefer real exposures (with filter names) over combined "detection" products.
-        const real = scienceRows(rows);
-        const pool = real.length ? real : rows;
-        pool.sort((a, b) => a.t_min - b.t_min);
-        const e = pool[0];
-        const earliest = e
-          ? {
-              obs_id: e.obs_id,
-              target_name: e.target_name,
-              t_min: e.t_min,
-              t_max: e.t_max,
-              instrument_name: e.instrument_name,
-              filters: e.filters,
-            }
-          : null;
-        return { value: { count: rows.length, earliest } };
+      const result = await cached(`mast:obs:${ra.toFixed(4)}:${dec.toFixed(4)}:${from}:${to}`, 7 * DAY, async () => {
+        const [earliest = null] = await findImages({ collection: 'HST', ra, dec, radiusDeg: RADIUS_DEG, from, to, limit: 1 });
+        return { value: { earliest } };
       });
       return sendJson(res, 200, result, 86400);
     }

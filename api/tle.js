@@ -2,7 +2,7 @@
 // CelesTrak can be slow to answer a cold server. One retry with a shorter
 // timeout, and the last good element set is kept and served if CelesTrak
 // fails (elements a day or two old are still accurate to a few km).
-import { cached, upstream, query, sendJson, sendError, UpstreamError } from './_cache.js';
+import { cached, upstream, query, sendError, UpstreamError } from './_cache.js';
 
 const ALLOWED = new Set(['20580']); // HST. Add NORAD ids here as missions are added.
 const lastGood = new Map(); // catnr -> { name, line1, line2 }

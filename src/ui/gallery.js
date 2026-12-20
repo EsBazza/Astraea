@@ -1,31 +1,19 @@
 /** Thumbnail gallery + date controls. */
 import { keyBorderWhite } from '../data/noData.js';
 import { fmtDeg } from '../math/basic.js';
+import { el, button } from './dom.js';
 
-export function renderSkeleton(el, n = 12) {
-  el.replaceChildren(
-    ...Array.from({ length: n }, () => {
-      const d = document.createElement('div');
-      d.className = 'skeleton';
-      return d;
-    }),
+export function renderSkeleton(root, n = 12) {
+  root.replaceChildren(
+    ...Array.from({ length: n }, () => el('div', 'skeleton')),
   );
 }
 
-export function renderMessage(el, text, retry) {
-  const d = document.createElement('div');
-  d.className = 'gallery-msg';
+export function renderMessage(root, text, retry) {
+  const d = el('div', 'gallery-msg', text);
   d.setAttribute('role', 'status');
-  d.textContent = text;
-  if (retry) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn';
-    b.textContent = 'Retry';
-    b.addEventListener('click', retry);
-    d.append(document.createElement('br'), b);
-  }
-  el.replaceChildren(d);
+  if (retry) d.append(el('br'), button('Retry', 'btn', () => retry()));
+  root.replaceChildren(d);
 }
 
 function keyWhiteToBlack(img) {
@@ -37,34 +25,27 @@ function keyWhiteToBlack(img) {
 }
 
 /**
- * @param {HTMLElement} el
+ * @param {HTMLElement} root
  * @param {import('../missions/types.js').Photo[]} photos
  * @param {{ selectedId?: string, onSelect: (p: import('../missions/types.js').Photo) => void }} opts
  */
-export function renderGallery(el, photos, { selectedId, onSelect, onHover, rows }) {
-  el.classList.toggle('rows', !!rows); // a short list with more to say per item
+export function renderGallery(root, photos, { selectedId, onSelect, onHover, rows }) {
+  root.classList.toggle('rows', !!rows); // a short list with more to say per item
   if (!photos.length) {
-    renderMessage(el, 'Nothing here.');
+    renderMessage(root, 'Nothing here.');
     return;
   }
-  el.replaceChildren(
+  root.replaceChildren(
     ...photos.map((p) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'thumb';
+      const b = button(undefined, 'thumb', () => onSelect(p));
       b.dataset.id = p.id;
       b.title = p.title;
       if (p.id === selectedId) b.setAttribute('aria-current', 'true');
 
-      const fallback = () => {
-        const f = document.createElement('div');
-        f.className = 'thumb-fallback';
-        f.textContent = 'no preview';
-        return f;
-      };
+      const fallback = () => el('div', 'thumb-fallback', 'no preview');
       let img;
       if (p.thumbUrl) {
-        img = document.createElement('img');
+        img = el('img');
         img.loading = 'lazy';
         img.decoding = 'async';
         img.alt = '';
@@ -79,16 +60,9 @@ export function renderGallery(el, photos, { selectedId, onSelect, onHover, rows 
         img = fallback();
       }
 
-      const cap = document.createElement('div');
-      cap.className = 'cap';
-      cap.textContent = p.title;
-      if (p.subtitle) {
-        const s = document.createElement('small');
-        s.textContent = p.subtitle;
-        cap.append(s);
-      }
+      const cap = el('div', 'cap', p.title);
+      if (p.subtitle) cap.append(el('small', null, p.subtitle));
       b.append(img, cap);
-      b.addEventListener('click', () => onSelect(p));
       if (onHover) {
         // warm caches before the click (once per tile)
         const warm = () => onHover(p);
@@ -100,129 +74,89 @@ export function renderGallery(el, photos, { selectedId, onSelect, onHover, rows 
   );
 }
 
-export function markSelected(el, id) {
-  for (const b of el.querySelectorAll('.thumb')) {
+export function markSelected(root, id) {
+  for (const b of root.querySelectorAll('.thumb')) {
     if (b.dataset.id === id) {
       b.setAttribute('aria-current', 'true');
       // only where the catalogue scrolls by itself, or this would scroll the page
-      if (el.scrollHeight > el.clientHeight) b.scrollIntoView({ block: 'nearest' });
+      if (root.scrollHeight > root.clientHeight) b.scrollIntoView({ block: 'nearest' });
     } else b.removeAttribute('aria-current');
   }
 }
 
 /**
  * Search box for missions whose query is free text.
- * @param {HTMLElement} el
+ * @param {HTMLElement} root
  * @param {{ placeholder?: string, emptyLabel?: string }} cfg
  * @param {string} value
  * @param {(q: string) => void} onSubmit
  */
-export function renderSearchControls(el, cfg, value, onSubmit) {
-  const form = document.createElement('form');
-  form.className = 'field-row';
+export function renderSearchControls(root, cfg, value, onSubmit) {
+  const form = el('form', 'field-row');
   form.setAttribute('role', 'search');
-  const input = document.createElement('input');
+  const input = el('input', 'search-input');
   input.type = 'search';
-  input.className = 'search-input';
   input.placeholder = cfg.placeholder || 'Search…';
   input.value = value || '';
   input.setAttribute('aria-label', cfg.placeholder || 'Search');
   input.maxLength = 60;
-  const go = document.createElement('button');
+  const go = button('Search', 'btn');
   go.type = 'submit';
-  go.className = 'btn';
-  go.textContent = 'Search';
   form.append(input, go);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     onSubmit(input.value.trim());
   });
-  const hint = document.createElement('p');
-  hint.className = 'hint';
+  const hint = el('p', 'hint');
   // (with nothing searched yet, the empty list already says what to do)
   hint.textContent = value || cfg.requireQuery ? '' : cfg.emptyLabel || '';
   if (value && !cfg.requireQuery) {
-    const clear = document.createElement('button');
-    clear.type = 'button';
-    clear.className = 'linkish';
-    clear.textContent = `← ${cfg.emptyLabel || 'Back'}`;
-    clear.addEventListener('click', () => onSubmit(''));
-    hint.append(clear);
+    hint.append(button(`← ${cfg.emptyLabel || 'Back'}`, 'linkish', () => onSubmit('')));
   }
-  el.replaceChildren(form, hint);
+  root.replaceChildren(form, hint);
   if (!value && cfg.examples) {
-    const row = document.createElement('div');
-    row.className = 'notable-row examples';
+    const row = el('div', 'notable-row examples');
     row.setAttribute('role', 'group');
     row.setAttribute('aria-label', 'Example targets');
-    for (const ex of cfg.examples) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'chip';
-      b.textContent = ex;
-      b.addEventListener('click', () => onSubmit(ex));
-      row.append(b);
-    }
-    el.append(row);
+    row.append(...cfg.examples.map((ex) => button(ex, 'chip', () => onSubmit(ex))));
+    root.append(row);
   }
 }
 
 /**
  * Time and place controls for observing from Earth.
- * @param {HTMLElement} el
+ * @param {HTMLElement} root
  * @param {Record<string, {name:string, lat:number, lon:number}>} places
  * @param {{ t: string, lat: number, lon: number, place: string }} query
  * @param {(q: object) => void} onChange
  */
-export function renderObserverControls(el, places, query, onChange) {
+export function renderObserverControls(root, places, query, onChange) {
   const pad = (n) => String(n).padStart(2, '0');
   const toLocalInput = (iso) => {
     const d = new Date(iso);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
 
-  const timeRow = document.createElement('div');
-  timeRow.className = 'field-row';
-  const time = document.createElement('input');
+  const timeRow = el('div', 'field-row');
+  const time = el('input', 'search-input');
   time.type = 'datetime-local';
-  time.className = 'search-input';
   time.value = toLocalInput(query.t);
   time.setAttribute('aria-label', 'Observing time (local)');
-  const now = document.createElement('button');
-  now.type = 'button';
-  now.className = 'btn';
-  now.textContent = 'Now';
+  const now = button('Now', 'btn');
   timeRow.append(time, now);
 
-  const placeRow = document.createElement('div');
-  placeRow.className = 'field-row';
+  const placeRow = el('div', 'field-row');
   placeRow.style.marginTop = '6px';
-  const select = document.createElement('select');
-  select.className = 'search-input';
+  const select = el('select', 'search-input');
   select.setAttribute('aria-label', 'Observing location');
-  const known = Object.values(places).some((p) => p.name === query.place);
-  for (const p of Object.values(places)) {
-    const o = document.createElement('option');
-    o.value = p.name;
-    o.textContent = p.name;
-    o.selected = p.name === query.place;
-    select.append(o);
-  }
-  if (!known) {
-    const o = document.createElement('option');
-    o.value = query.place;
-    o.textContent = query.place;
-    o.selected = true;
-    select.prepend(o);
-  }
-  const locate = document.createElement('button');
-  locate.type = 'button';
-  locate.className = 'btn';
-  locate.textContent = 'My location';
+  const names = new Set(Object.values(places).map((p) => p.name));
+  if (!names.has(query.place)) select.append(el('option', null, query.place));
+  select.append(...[...names].map((name) => el('option', null, name)));
+  select.value = query.place;
+  const locate = button('My location', 'btn');
   placeRow.append(select, locate);
 
-  const hint = document.createElement('p');
-  hint.className = 'hint';
+  const hint = el('p', 'hint');
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time';
   hint.textContent = `${fmtDeg(query.lat)}°, ${fmtDeg(query.lon)}° · ${tz}`;
 
@@ -259,72 +193,57 @@ export function renderObserverControls(el, places, query, onChange) {
     );
   });
 
-  el.replaceChildren(timeRow, placeRow, hint);
+  root.replaceChildren(timeRow, placeRow, hint);
 }
 
 /**
  * A row of "notable" chips (e.g. Moon transits) above the gallery.
- * @param {HTMLElement} el
+ * @param {HTMLElement} root
  * @param {{label:string, detail:string}[]} items
  * @param {(item: object) => void} onPick
  */
-export function renderNotable(el, items, onPick) {
-  el.replaceChildren();
+export function renderNotable(root, items, onPick) {
+  root.replaceChildren();
   if (!items.length) {
-    el.hidden = true;
+    root.hidden = true;
     return;
   }
-  el.hidden = false;
-  const head = document.createElement('div');
-  head.className = 'notable-head';
-  head.textContent = 'Moon transits';
-  const row = document.createElement('div');
-  row.className = 'notable-row';
+  root.hidden = false;
+  const head = el('div', 'notable-head', 'Moon transits');
+  const row = el('div', 'notable-row');
   for (const it of items) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip';
-    b.textContent = it.label;
+    const b = button(it.label, 'chip', () => onPick(it));
     b.title = it.detail;
-    b.addEventListener('click', () => onPick(it));
     row.append(b);
   }
-  el.append(head, row);
+  root.append(head, row);
 }
 
 /**
  * Date picker restricted to dates the mission actually has.
- * @param {HTMLElement} el
+ * @param {HTMLElement} root
  * @param {string[]} dates  newest first
  * @param {string} value
  * @param {(date: string) => void} onChange
  */
-export function renderDateControls(el, dates, value, onChange) {
+export function renderDateControls(root, dates, value, onChange) {
   const sorted = [...dates].sort();
-  const row = document.createElement('div');
-  row.className = 'field-row';
+  const row = el('div', 'field-row');
 
-  const prev = document.createElement('button');
-  prev.type = 'button';
-  prev.className = 'btn icon';
-  prev.textContent = '‹';
+  const prev = button('‹', 'btn icon');
   prev.setAttribute('aria-label', 'Previous day with photos');
 
-  const input = document.createElement('input');
+  const input = el('input');
   input.type = 'date';
   input.min = sorted[0];
   input.max = sorted[sorted.length - 1];
   input.value = value;
   input.setAttribute('aria-label', 'Photo date');
 
-  const next = document.createElement('button');
-  next.type = 'button';
-  next.className = 'btn icon';
-  next.textContent = '›';
+  const next = button('›', 'btn icon');
   next.setAttribute('aria-label', 'Next day with photos');
 
-  const hint = document.createElement('p');
-  hint.className = 'hint';
+  const hint = el('p', 'hint');
 
   const set = new Set(sorted);
   const idx = () => sorted.indexOf(input.value);
@@ -369,6 +288,6 @@ export function renderDateControls(el, dates, value, onChange) {
   });
 
   row.append(prev, input, next);
-  el.replaceChildren(row, hint);
+  root.replaceChildren(row, hint);
   refresh();
 }

@@ -6,8 +6,9 @@ Pick a NASA photo and watch a 3D replay of how it was taken. The app shows the s
   - The photo is projected onto the 3D globe, and the day slider becomes a real-cloud time-lapse.
   - Moon crossings are flagged.
 - **Hubble**: 44 curated ESA/Hubble pictures, or search all of them. Each zooms from a sky survey into the picture at its true place on the sky.
-- **Webb**: curated ESA/Webb pictures, starting at Earth and travelling out to where Webb was, about 1.5 million km away.
+- **Webb**: 33 curated ESA/Webb pictures, or search all of them, starting at Earth and travelling out to where Webb was, about 1.5 million km away.
   - Its position is the tracked one from NASA/JPL Horizons, and its sunshield faces the Sun as it has to.
+  - A searched picture is looked up when you open it. If that takes more than a few seconds, the picture is shown on the sky first and its replay follows.
   - Where Hubble photographed the same object, "Compare with Hubble" puts both pictures on the sky with a divider to drag.
 - **Hubble archive**: type a target to list Hubble Legacy Archive images of it, then replay any one at its exact time and pointing.
 - **Planets**: the Sun, Moon and planets through a telescope from any place and time.
@@ -48,12 +49,14 @@ No API key is needed. `.env.example` lists `NASA_API_KEY` only for an optional a
 ## How it fits together
 
 ```
-api/                 Vercel functions (also mounted in Vite dev): EPIC list/images, MAST, TLE; allow-listed, cached
+api/                 Vercel functions (also mounted in Vite dev): EPIC, MAST, ESA pictures, Webb, TLE; allow-listed, cached
+                     files starting with _ are shared helpers, also used by scripts/
 src/missions/        one folder per mission, implementing listPhotos/getObservation (types.js)
 src/scene/           renders any Observation: Earth, sky, Sun/Moon, satellite, pointing, fly-in
 tests/api/           tests for api/ (kept out of api/, where Vercel would deploy them)
 src/math/frames.js   the only J2000 -> Three.js conversion (+ tests)
-scripts/             resolve-hubble.mjs: pre-resolves Hubble observation records from MAST
+src/ui/              gallery, details card, quiz panel, "tap the sky"
+scripts/             look up the curated pictures ahead of time, with the same code as the API
 ```
 
 To add a mission, add a folder under `src/missions/` and one line in `src/missions/index.js`. The scene code does not change.
@@ -62,7 +65,7 @@ To add a mission, add a folder under `src/missions/` and one line in `src/missio
 
 ```sh
 node scripts/resolve-esa.mjs               # picture registration from esahubble.org
-node scripts/resolve-hubble.mjs            # observation times from MAST (~5 min, MAST is slow)
+node scripts/resolve-hubble.mjs            # observation times from MAST
 node scripts/resolve-hubble.mjs lagoon     # just some, merged into the JSON
 node scripts/pick-hst-tles.mjs             # historical orbits (needs the local Space-Track history)
 ```
@@ -73,7 +76,7 @@ node scripts/pick-hst-tles.mjs             # historical orbits (needs the local 
 node scripts/resolve-webb.mjs              # registration, observation times and positions
 ```
 
-To add a picture, add it to `CURATED` in `src/missions/webb/targets.js` and run the script. MAST's answers are kept in `data/cache/webb-mast.json`, so only new pictures are looked up.
+To add a picture, add it to `CURATED` in `src/missions/webb/targets.js` and run the script (about a minute).
 
 To refresh the Moon-crossing list, run `node scripts/find-epic-transits.mjs`. It scans every EPIC day (about 20 min) and can resume via `data/cache/`.
 

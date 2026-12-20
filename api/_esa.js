@@ -1,70 +1,81 @@
-// ESA/Hubble page parsing, shared by api/esa.js and scripts/resolve-esa.mjs.
+// ESA/Hubble and ESA/Webb picture pages. The two sites share one layout, so one
+// parser serves both. Used by the API, the scripts and (esaUrls) the browser.
 
 export const ESA_ID_RE = /^[a-z0-9]{4,24}$/;
+const HOSTS = { hubble: 'esahubble.org', webb: 'esawebb.org' };
+export const isSite = (site) => Object.hasOwn(HOSTS, site);
 
-export function esaUrls(esaId) {
-  const cdn = 'https://cdn.esahubble.org/archives/images';
+/** @param {string} esaId  @param {'hubble'|'webb'} [site] */
+export function esaUrls(esaId, site = 'hubble') {
+  const cdn = `https://cdn.${HOSTS[site]}/archives/images`;
   return {
     thumb: `${cdn}/thumb300y/${esaId}.jpg`,
+    // 1280 px wide; a picture's registration refers to this rendition
     screen: `${cdn}/screen/${esaId}.jpg`,
-    large: `${cdn}/large/${esaId}.jpg`,
-    page: `https://esahubble.org/images/${esaId}/`,
+    page: `https://${HOSTS[site]}/images/${esaId}/`,
   };
 }
 
-export const decodeHtml = (s) =>
+export const searchUrl = (text, site) => `https://${HOSTS[site]}/images/?search=${encodeURIComponent(text)}`;
+
+const decodeHtml = (s) =>
   s
     .replace(/&amp;/g, '&')
     .replace(/&nbsp;/g, ' ')
-    .replace(/&#39;/g, "'")
+    .replace(/&#(?:39|x27);/g, "'")
     .replace(/&quot;/g, '"')
     .replace(/&deg;?/g, '°')
     .replace(/<[^>]+>/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 
-/** The image list embedded in an esahubble.org search/listing page. */
+/** The image list embedded in a search/listing page. */
 export function parseSearch(html) {
-  const re = /id: '([a-z0-9]+)',\s*title: '((?:[^'\\]|\\.)*)',\s*width: (\d+),\s*height: (\d+)/g;
-  return [...html.matchAll(re)].map((m) => ({
-    id: m[1],
-    title: decodeHtml(m[2].replace(/\\'/g, "'")),
-    width: Number(m[3]),
-    height: Number(m[4]),
-  }));
+  const re = /id: '([a-z0-9]+)',\s*title: '((?:[^'\\]|\\.)*)'/g;
+  return [...html.matchAll(re)].map((m) => ({ id: m[1], title: decodeHtml(m[2].replace(/\\'/g, "'")) }));
 }
 
 /**
- * Sky registration from an image page (WorldWideTelescope link) plus metadata.
- * Returns null when the page has no registration.
- * rotationDeg = WWT rotation − 180 = position angle of the image's up direction.
+ * Sky registration from an image page: its WorldWideTelescope link carries the
+ * reference position, reference pixel, scale and rotation. Null without one.
+ * rotationDeg = WWT rotation − 180 = position angle of the image's up direction
+ * (north→east, checked against "North is N° left of vertical" on the pages).
  */
-export function parseRegistration(html) {
+function parseRegistration(html) {
   const wwt = /ShowImage\.aspx\?([^"]+)/.exec(html);
   if (!wwt) return null;
   const q = new URLSearchParams(decodeHtml(wwt[1]));
-  const credit = /<div class="credit">([\s\S]*?)<\/div>/.exec(html);
-  const fov = /Field of view:<\/th><td>([^<]*)/.exec(html);
-  const orient = /Orientation:<\/th><td>([^<]*)/.exec(html);
-  const title = /<title>([^<|]*)/.exec(html);
-  const release = /Release date:<\/th><td>([^<]*)/.exec(html);
-  let pa = Number(q.get('rotation')) - 180;
-  pa = ((pa + 540) % 360) - 180;
+  const num = (key) => (q.get(key) ? Number(q.get(key)) : NaN);
   const reg = {
-    ra: Number(q.get('ra')),
-    dec: Number(q.get('dec')),
-    refX: Number(q.get('x')),
-    refY: Number(q.get('y')),
-    arcsecPerPx: Number(q.get('scale')),
-    rotationDeg: +pa.toFixed(3),
-    fovText: fov ? decodeHtml(fov[1]) : null,
-    orientationText: orient ? decodeHtml(orient[1]) : null,
-    esaTitle: title ? decodeHtml(title[1]) : null,
-    credit: credit ? decodeHtml(credit[1]).replace(/^Credit:\s*/i, '') : 'NASA, ESA',
-    releaseYear: release ? Number((/\b(19|20)\d{2}\b/.exec(release[1]) || [])[0]) || null : null,
+    ra: num('ra'),
+    dec: num('dec'),
+    refX: num('x'),
+    refY: num('y'),
+    arcsecPerPx: num('scale'),
+    rotationDeg: +(((num('rotation') + 360) % 360) - 180).toFixed(3),
   };
-  if (![reg.ra, reg.dec, reg.refX, reg.refY, reg.arcsecPerPx].every(Number.isFinite)) return null;
-  return reg;
+  return Object.values(reg).every(Number.isFinite) && reg.arcsecPerPx > 0 ? reg : null;
+}
+
+/** Everything the replays need from an image page. */
+export function parsePage(html) {
+  const title = /<title>([^<|]*)/.exec(html);
+  const credit = /<div class="credit">([\s\S]*?)<\/div>/.exec(html);
+  const release = /Release date:\s*(?:<[^>]+>\s*)*(\d{1,2} \w+ \d{4})/.exec(html);
+  const released = release ? Date.parse(`${release[1]} UTC`) : NaN;
+  // the "Colours & filters" table: which instruments and wavelengths (µm) were used
+  const from = html.indexOf('object_observation_div');
+  const table = from < 0 ? '' : html.slice(from, html.indexOf('</table>', from));
+  const wavelengths = [...table.matchAll(/<td>\s*([\d.]+)\s*(nm|&mu;m|μm|µm)/g)].map((m) => Number(m[1]) / (m[2] === 'nm' ? 1000 : 1));
+  return {
+    registration: parseRegistration(html),
+    title: title ? decodeHtml(title[1]) : null,
+    credit: credit ? decodeHtml(credit[1]).replace(/^Credit:\s*/i, '') : 'NASA, ESA',
+    released: Number.isFinite(released) ? new Date(released).toISOString().slice(0, 10) : null,
+    wavelengths: [...new Set(wavelengths)],
+    instruments: ['NIRCam', 'MIRI'].filter((n) => table.includes(`>${n}<`)),
+    programmes: [...new Set([...html.matchAll(/program-information\?id=(\d{4})/g)].map((m) => m[1]))],
+  };
 }
 
 /** width/height from a JPEG's SOF marker */

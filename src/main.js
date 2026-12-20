@@ -16,8 +16,10 @@ import {
   renderNotable,
 } from './ui/gallery.js';
 import { createOverlay } from './ui/overlay.js';
-import { identify, renderPick, preloadSkyInfo, constellationNear } from './ui/skyInfo.js';
-import { radecToDir, angleDeg } from './math/basic.js';
+import { identify, renderPick, preloadSkyInfo } from './ui/skyInfo.js';
+import { createQuiz } from './ui/quiz.js';
+import { el, button } from './ui/dom.js';
+import { radecToDir } from './math/basic.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -193,26 +195,17 @@ function showError(message, retry) {
     els.error.hidden = true;
     return;
   }
-  const span = document.createElement('span');
-  span.textContent = message;
-  els.error.append(span);
+  els.error.append(el('span', null, message));
   if (retry) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn';
-    b.textContent = 'Retry';
-    b.addEventListener('click', () => {
-      showError(null);
-      retry();
-    });
-    els.error.append(b);
+    els.error.append(
+      button('Retry', 'btn', () => {
+        showError(null);
+        retry();
+      }),
+    );
   }
-  const x = document.createElement('button');
-  x.type = 'button';
-  x.className = 'btn icon';
-  x.textContent = '×';
+  const x = button('×', 'btn icon', () => showError(null));
   x.setAttribute('aria-label', 'Dismiss');
-  x.addEventListener('click', () => showError(null));
   els.error.append(x);
   els.error.hidden = false;
 }
@@ -241,10 +234,7 @@ function updateHud(current) {
   els.hudSub.textContent = obs.timestamp.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
   els.hudNotes.replaceChildren();
   const note = (text, warn = false) => {
-    const n = document.createElement('div');
-    n.className = warn ? 'note warn' : 'note';
-    n.textContent = text;
-    els.hudNotes.append(n);
+    els.hudNotes.append(el('div', warn ? 'note warn' : 'note', text));
   };
   if (state.mission.model) {
     note(`Spacecraft enlarged to ${Math.round(current.modelSizeKm).toLocaleString('en-US')} km. Everything else to scale.`);
@@ -259,8 +249,12 @@ function setMode(mode) {
   // nothing picked yet: on phones the stage shrinks so the gallery is on screen
   document.body.classList.toggle('idle', mode === 'idle' && !state.photoId);
   els.toolbar.hidden = mode === 'idle' || mode === 'quiz';
+  // only the picture is known (so far): no replay to offer
+  const shown = overlay.observation || (scene && scene.current && scene.current.obs);
+  const still = (mode === 'pov' || mode === 'revealed') && !!shown.extras.still;
+  els.replay.disabled = still;
   els.skip.disabled = mode === 'revealed';
-  els.explore.disabled = mode === 'explore';
+  els.explore.disabled = mode === 'explore' || still;
   els.hud.style.opacity = mode === 'pov' || mode === 'revealed' ? '0' : '1';
   // the orbit scrubber belongs to Free look on a Hubble observation
   const cur = scene && scene.current;
@@ -327,7 +321,7 @@ function pickContext(obs) {
   return ctx;
 }
 async function onSkyTap(tap) {
-  if (state.mode === 'quiz') return quizGuess(tap);
+  if (state.mode === 'quiz') return quiz.guess(tap.dirJ2000);
   if (!['explore', 'pov', 'revealed'].includes(state.mode) || !scene || !scene.current) return;
   if (tap.earth) return hidePick();
   const obs = scene.current.obs;
@@ -361,7 +355,12 @@ function startLive(obs, mission) {
 }
 
 // ---------- F. quiz ----------
-const quiz = { item: null, done: false, hint: null, last: null, rounds: 0, total: 0, tried: new Set() };
+const quiz = createQuiz(els.quiz, {
+  getScene: () => scene,
+  pictureIds: () => state.photos.map((p) => p.id),
+  onNext: (id) => startQuizRound(id),
+  onWatch: (id) => selectMission('hubble', { photo: id }),
+});
 
 async function startQuizRound(photoId) {
   const mission = state.mission;
@@ -393,101 +392,8 @@ async function startQuizRound(photoId) {
   }
   if (token !== state.token) return;
   setLoading(null);
-  Object.assign(quiz, { item, done: false, hint: null, last: null });
-  quiz.tried.add(photoId);
   setMode('quiz');
-  renderQuiz();
-}
-
-function quizButton(label, cls, onClick) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = cls;
-  b.textContent = label;
-  b.addEventListener('click', onClick);
-  return b;
-}
-
-function renderQuiz() {
-  const { item } = quiz;
-  if (!item) return;
-  const mk = (tag, cls, text) => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
-  const q = mk('div', 'quiz-q');
-  const img = mk('img');
-  img.src = item.thumbUrl;
-  img.alt = item.title;
-  const t = mk('div');
-  t.append(mk('div', 'eyebrow', quiz.done ? 'Answer' : `Round ${quiz.rounds + 1}`), mk('h2', null, `Where is the ${item.title}?`));
-  q.append(img, t);
-  const parts = [q];
-  const actions = mk('div', 'actions');
-  if (!quiz.done) {
-    parts.push(mk('p', null, 'Drag to look around, scroll or pinch to zoom, then tap where you think it is on the sky.'));
-    if (quiz.hint) parts.push(mk('p', null, `Hint: ${quiz.hint}`));
-    else actions.append(quizButton('Hint', 'btn', showHint));
-    actions.append(quizButton('Give up', 'btn quiet', () => finishRound(null)));
-  } else {
-    const l = quiz.last;
-    parts.push(mk('div', 'quiz-score', l.err === null ? 'No guess · 0 points' : `${l.err.toFixed(1)}° off · ${l.points} points`));
-    const legend = mk('div', 'legend');
-    if (l.err !== null) legend.append(mk('span', 'g', 'your guess'));
-    legend.append(mk('span', 't', 'the picture'));
-    parts.push(legend);
-    parts.push(mk('p', null, `Total: ${quiz.total} points in ${quiz.rounds} round${quiz.rounds === 1 ? '' : 's'}.`));
-    actions.append(
-      quizButton('Next picture', 'btn primary', nextQuizRound),
-      quizButton('Watch the replay', 'btn', () => selectMission('hubble', { photo: item.id })),
-    );
-  }
-  parts.push(actions);
-  els.quiz.replaceChildren(...parts);
-  els.quiz.hidden = false;
-}
-
-async function showHint() {
-  const near = await constellationNear(radecToDir(quiz.item.ra, quiz.item.dec));
-  quiz.hint = near ? `it is near the stars of ${near}.` : 'it is far from any bright constellation figure.';
-  renderQuiz();
-}
-
-function quizGuess(tap) {
-  if (quiz.done || !quiz.item) return;
-  finishRound(tap.dirJ2000);
-}
-
-async function finishRound(guessDir) {
-  const truth = radecToDir(quiz.item.ra, quiz.item.dec);
-  const err = guessDir ? angleDeg(guessDir, truth) : null;
-  const points = err === null ? 0 : Math.round(100 * Math.exp(-err / 20));
-  quiz.done = true;
-  quiz.rounds++;
-  quiz.total += points;
-  quiz.last = { err, points };
-  scene.markSky('truth', truth);
-  if (guessDir) {
-    scene.markSky('guess', guessDir);
-    scene.skyArc(guessDir, truth);
-  }
-  renderQuiz();
-  // turn to show the answer (and the guess, when it is not too far away)
-  const mid = guessDir && err < 120 ? truth.map((v, i) => v + guessDir[i]) : truth;
-  await scene.aimAt(mid, guessDir ? Math.min(100, Math.max(25, err * 1.6 + 15)) : 30);
-}
-
-function nextQuizRound() {
-  const ids = state.photos.map((p) => p.id);
-  let pool = ids.filter((id) => !quiz.tried.has(id));
-  if (!pool.length) {
-    quiz.tried.clear();
-    pool = ids.filter((id) => id !== state.photoId);
-  }
-  const id = pool[Math.floor(Math.random() * pool.length)];
-  if (id) startQuizRound(id);
+  quiz.start(item);
 }
 
 // ---------- mission + gallery ----------
@@ -676,6 +582,8 @@ async function selectPhoto(photoId, { fly = true } = {}) {
     }
 
     overlay.hide();
+    if (obs.extras.still) return await showStill(current, token);
+
     overlay.prepare(obs); // load the photo while the camera flies
     scene.goTo('overview');
     setMode('flying');
@@ -693,6 +601,18 @@ async function selectPhoto(photoId, { fly = true } = {}) {
     console.error(err);
     showError(`Could not build this replay: ${err.message}`, () => selectPhoto(photoId));
   }
+}
+
+/** Only the picture on the sky; its replay is offered once it has been looked up. */
+async function showStill(current, token) {
+  scene.goTo('pov');
+  setMode('pov');
+  await reveal(token);
+  const { ready } = current.obs.extras.still;
+  const full = ready && (await ready);
+  if (!full || token !== state.token) return;
+  await overlay.reveal(full, { instant: true });
+  setMode('revealed');
 }
 
 async function reveal(token = state.token) {
@@ -778,7 +698,8 @@ async function replay() {
   stopPlay();
   hideOrbitBar(); // puts Hubble back at the exposure before the camera flies to it
   // live: Hubble has moved on since the scene was built; rebuild it at the current time
-  if (scene.current.obs.extras.live) return selectPhoto(state.photoId);
+  // (or: the picture was shown before its replay was ready; now it is)
+  if (scene.current.obs.extras.live || scene.current.obs.extras.still) return selectPhoto(state.photoId);
   const token = ++state.token;
   overlay.hide();
   overlay.prepare(scene.current.obs);
@@ -801,14 +722,20 @@ async function skip() {
   // live: rebuild at the current time so the view lands on where Hubble is now
   if (scene.current.obs.extras.live) await selectPhoto(state.photoId, { fly: false });
   const token = ++state.token;
+  if (scene.current.obs.extras.still) return showStill(scene.current, token);
   scene.goTo('pov');
   setMode('pov');
   await reveal(token);
 }
 
-function explore() {
+async function explore() {
   if (!scene || !scene.current) return;
   stopPlay();
+  // the picture was shown before its replay was ready: build the scene around it now
+  if (scene.current.obs.extras.still) {
+    await selectPhoto(state.photoId, { fly: false });
+    if (!scene.current || scene.current.obs.extras.still) return;
+  }
   state.token++;
   overlay.hide();
   // wide context view (not the establishing shot); with an orbit, the whole orbit ring

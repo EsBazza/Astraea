@@ -61,7 +61,10 @@ Predicted sub-satellite longitude = RA(satellite) − GMST(t), compared with `ce
 - **Endpoint:** `POST https://mast.stsci.edu/api/v0/invoke`, form field `request=<JSON>`.
 - **CORS: none** (an OPTIONS preflight returns 404). All MAST calls must go through the `/api/mast` proxy.
 - **Name resolver:** `{"service":"Mast.Name.Lookup","params":{"input":"M42","format":"json"}}` → `resolvedCoordinate[0].ra/decl` in **degrees** (SIMBAD). M42 → 83.8201, −5.3876; M16 → 274.688, −13.792.
-- **Observations near a position:** `{"service":"Mast.Caom.Filtered.Position","params":{"columns":"…","filters":[{"paramName":"obs_collection","values":["HST"]},{"paramName":"dataproduct_type","values":["image"]}],"position":"RA, DEC, RADIUS_DEG"}}`
+- **Observations near a position, the fast way (used now, `api/_tap.js`):** the CAOM TAP service, `GET https://mast.stsci.edu/vo-tap/api/v0.1/caom/sync` with an ADQL query on `dbo.obspointing`. Measured 2026-12-21 over 75 fields: median 0.6 s, slowest 3 s.
+  - Select by ranges on `s_ra`/`s_dec`. Write a time window as `t_min+0 >= …`: a plain `t_min >= …` makes the service search by time first and can take minutes on a field with few images.
+  - Once in a while a request gets stuck, so it is asked again after 15 s.
+- **Observations near a position, the slow way (no longer used):** `{"service":"Mast.Caom.Filtered.Position","params":{"columns":"…","filters":[{"paramName":"obs_collection","values":["HST"]},{"paramName":"dataproduct_type","values":["image"]}],"position":"RA, DEC, RADIUS_DEG"}}`
 - **Field names confirmed:** `obs_id, target_name, s_ra, s_dec` (deg), `t_min, t_max` (**MJD**), `t_exptime` (s), `instrument_name, filters, dataproduct_type, jpegURL`.
 - `target_name` is inconsistent ("ORIMOS-70", "NGC1976", "ANY" all near M42), so **match by position, not name**.
 
@@ -116,7 +119,7 @@ No chosen source needs a key. `.env.example` keeps `NASA_API_KEY` only for an op
 - **Hubble (A):** after the GLB root rotation (−90° about X), the aperture faces **+Y**. Radius profile along the tube: aft shroud r≈90, forward light shield r≈60.
 
 ### Hubble
-- MAST cone searches on dense fields take **30–60 s, and some time out**. The 17 curated targets are pre-resolved by `scripts/resolve-hubble.mjs` into `src/missions/hubble/observations.json`; the live `/api/mast` proxy remains as the fallback.
+- MAST cone searches on dense fields take **30–110 s, and some time out**, so lookups use TAP instead (see MAST above). The curated targets are still resolved ahead of time by `scripts/resolve-hubble.mjs` into `src/missions/hubble/observations.json`; searched pictures use `/api/mast`.
 - MAST returns calibration frames (DARK/BIAS/FLAT, filter BLANK) unless queried with `intentType=science`. Combined products use filter `detection` and are skipped.
 - Each "observation time" is the **earliest HST science image of the field within the picture's data years**. A processed picture is a composite of many exposures, so this is the first of them, not an exact match.
 - Hubble's current altitude is about **468 km** (TLE epoch 2026-11-27); it has decayed from about 540 km.
@@ -176,9 +179,9 @@ No chosen source needs a key. `.env.example` keeps `NASA_API_KEY` only for an op
 
 ### James Webb (Webb tab)
 - **Position:** JPL Horizons (`ssd.jpl.nasa.gov/api/horizons.api`, `COMMAND='-170'`, `CENTER='500@399'`, `REF_PLANE='FRAME'`) gives geocentric ICRF vectors for a list of MJD times in one request, in about a second. Past positions are the reconstructed, as-flown trajectory. No key needed, and nothing restricts republishing them the way Space-Track does.
-- **Pictures:** esawebb.org pages have the same layout as esahubble.org, including the WorldWideTelescope registration, so `api/_esa.js` parses both. About half of the listed pictures have a registration. They also list the release date and the wavelengths used.
-- **Observation time:** MAST, `obs_collection = JWST`, looked up ahead of time by `scripts/resolve-webb.mjs`. Answers take from 10 s to several minutes and often time out, whether by cone search or by ranges on `s_ra`/`s_dec`.
-  - The earliest image of a field is often from another programme (it was for the Sombrero, M82, Centaurus A and the Cat's Paw). The script instead takes the programme, before the release date, whose filters match the picture's wavelengths best.
+- **Pictures:** esawebb.org pages have the same layout as esahubble.org, including the WorldWideTelescope registration, so `api/_esa.js` parses both. A registration is about a reference pixel that can be far from the middle of the picture (Webb's deep field, M101, the XDF), so views are aimed at `pictureCentre()` (`src/data/hips.js`). Not every picture has a registration (44 of 48 for "galaxy", 3 of 27 for "jupiter"); search results without one are left out. The pages also list the release date and the wavelengths used.
+- **Observation time:** MAST, `obs_collection = JWST`, through TAP. `api/_webb.js` does it for both the curated pictures (ahead of time, `scripts/resolve-webb.mjs`) and searched ones (`/api/webb`).
+  - The earliest image of a field is often from another programme (it was for the Sombrero, M82, Centaurus A and the Cat's Paw). The lookup instead takes the programme, before the release date, whose filters match the picture's wavelengths best.
   - Programmes can tie, as for Pandora's Cluster and the Sombrero; `programme` in `targets.js` settles it. If a tie is left, the card says the time may be off.
 - **Orientation:** in the model the mirror faces +Z and the sunshield's hot side -Y. Webb's roll is fixed by the Sun, so the tab points -Y at the Sun as far as the target allows.
 - **Check on the dates:** Webb can only observe 85–135° from the Sun. `webb.test.js` holds every picture's time, position and target to that.

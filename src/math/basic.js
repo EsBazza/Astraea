@@ -3,6 +3,7 @@
 // (frames.js re-exports all of these alongside the three.js-based functions.)
 
 export const DEG = Math.PI / 180;
+export const ARCSEC = DEG / 3600;
 
 /** RA/Dec in degrees -> J2000 unit vector. */
 export function radecToDir(raDeg, decDeg) {
@@ -71,9 +72,24 @@ export function raySphere(origin, dir, radius) {
   return origin.map((o, i) => o + d[i] * t);
 }
 
-/** Scene units from km. */
-export function kmToScene(v, kmPerUnit) {
-  return Array.isArray(v) ? v.map((x) => x / kmPerUnit) : v / kmPerUnit;
+/**
+ * Local sky basis at (ra, dec) for placing an image on the celestial sphere.
+ * `rotationDeg` is the position angle of the image's up direction, measured
+ * from north through east (0 = north-up). Seen from inside the sphere with
+ * north up, east is on the LEFT, so `right` = -east for an unrotated image.
+ * All vectors are J2000 unit arrays.
+ */
+export function skyPatchBasis(raDeg, decDeg, rotationDeg = 0) {
+  const a = raDeg * DEG;
+  const d = decDeg * DEG;
+  const center = radecToDir(raDeg, decDeg);
+  const north = [-Math.sin(d) * Math.cos(a), -Math.sin(d) * Math.sin(a), Math.cos(d)];
+  const east = [-Math.sin(a), Math.cos(a), 0];
+  const t = rotationDeg * DEG;
+  const up = north.map((n, i) => n * Math.cos(t) + east[i] * Math.sin(t));
+  const left = east.map((e, i) => e * Math.cos(t) - north[i] * Math.sin(t));
+  const right = left.map((v) => -v);
+  return { center, north, east, up, right };
 }
 
 /** EPIC filename timestamp (epic_1b_YYYYMMDDhhmmss) -> Date, or null. */

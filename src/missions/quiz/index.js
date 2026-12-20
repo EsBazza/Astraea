@@ -2,6 +2,8 @@
 // the sky, tap your guess, see how far off you were. The round itself is run
 // by main.js in the scene's sky-only view; this module supplies the pictures.
 import { TARGETS, esaUrls } from '../hubble/targets.js';
+import { pictureCentre } from '../../data/hips.js';
+import { galleryItem } from '../esaPictures.js';
 
 /** @type {import('../types.js').Mission & { quiz: true, quizItem: (id: string) => object|null }} */
 export default {
@@ -17,19 +19,12 @@ export default {
   },
 
   async listPhotos() {
-    return TARGETS.map((t) => ({
-      id: t.id,
-      title: t.title,
-      subtitle: 'Find it',
-      timestamp: null,
-      thumbUrl: esaUrls(t.esaId).thumb,
-      imageUrl: esaUrls(t.esaId).screen,
-    }));
+    return TARGETS.map((t) => galleryItem('hubble', { ...t, subtitle: 'Find it' }));
   },
 
   quizItem(id) {
     const t = TARGETS.find((x) => x.id === id);
-    return t ? { id: t.id, title: t.title, ra: t.ra, dec: t.dec, thumbUrl: esaUrls(t.esaId).thumb } : null;
+    return t ? { id: t.id, title: t.title, ...pictureCentre(t), thumbUrl: esaUrls(t.esaId).thumb } : null;
   },
 
   async getObservation() {

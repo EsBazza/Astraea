@@ -12,7 +12,6 @@
 // three.js) and are re-exported here.
 import { Quaternion, Vector3, Matrix4 } from 'three';
 import { gstime } from 'satellite.js';
-import { DEG, radecToDir } from './basic.js';
 
 export * from './basic.js';
 
@@ -48,11 +47,6 @@ export function bodyToThreeQuat(qBodyToJ2000) {
   return R.clone().multiply(qBodyToJ2000);
 }
 
-/** Rotate a J2000-frame quaternion acting on Three-frame vectors (R q R^-1). */
-export function quatJ2000ToThree(q) {
-  return R.clone().multiply(q).multiply(R.clone().invert());
-}
-
 /** Apply a body->J2000 quaternion to a body vector, result in J2000. */
 export function rotateToJ2000(q, [x, y, z]) {
   const v = new Vector3(x, y, z).applyQuaternion(q);
@@ -77,26 +71,6 @@ export function axisCorrection(modelForward, modelUp, bodyForward, bodyUp) {
   };
   const m = basis(bodyForward, bodyUp).multiply(basis(modelForward, modelUp).transpose());
   return new Quaternion().setFromRotationMatrix(m);
-}
-
-/**
- * Local sky basis at (ra, dec) for placing an image on the celestial sphere.
- * `rotationDeg` is the position angle of the image's up direction, measured
- * from north through east (0 = north-up). Seen from inside the sphere with
- * north up, east is on the LEFT, so `right` = -east for an unrotated image.
- * All vectors are J2000 unit arrays.
- */
-export function skyPatchBasis(raDeg, decDeg, rotationDeg = 0) {
-  const a = raDeg * DEG;
-  const d = decDeg * DEG;
-  const center = radecToDir(raDeg, decDeg);
-  const north = [-Math.sin(d) * Math.cos(a), -Math.sin(d) * Math.sin(a), Math.cos(d)];
-  const east = [-Math.sin(a), Math.cos(a), 0];
-  const t = rotationDeg * DEG;
-  const up = north.map((n, i) => n * Math.cos(t) + east[i] * Math.sin(t));
-  const left = east.map((e, i) => e * Math.cos(t) - north[i] * Math.sin(t));
-  const right = left.map((v) => -v);
-  return { center, north, east, up, right };
 }
 
 /**

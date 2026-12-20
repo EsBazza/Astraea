@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-20T14:20:08.037Z",
+ "generated": "2026-12-20T16:35:18.803Z",
  "source": "esawebb.org (registration), MAST (observation records), JPL Horizons (position)",
  "pictures": {
   "pillars": {
@@ -16,13 +16,9 @@
     "obs_id": "jw02739-o001_t001_nircam_clear-f187n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F187N",
-    "target_name": "M-16",
     "t_min": 59805.35677425926,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     703948,
     -1255297,
@@ -43,13 +39,9 @@
     "obs_id": "jw02731-o001_t017_nircam_clear-f187n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F187N",
-    "target_name": "NGC-3324",
     "t_min": 59733.37560116898,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     178597,
     -1403685,
@@ -70,13 +62,9 @@
     "obs_id": "jw02736-o001_t001_nircam_clear-f277w",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F277W",
-    "target_name": "SMACS-J0723.3-7327",
     "t_min": 59737.02435515046,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     224150,
     -1394283,
@@ -97,14 +85,9 @@
     "obs_id": "jw02732-o001_t001_nircam_clear-f090w",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F090W",
-    "target_name": "NGC-7320",
     "t_min": 59741.66650274306,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam",
-    "MIRI"
-   ],
    "positionKm": [
     276360,
     -1380992,
@@ -125,13 +108,9 @@
     "obs_id": "jw02733-o001_t001_nircam_clear-f212n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F212N",
-    "target_name": "NGC-3132",
     "t_min": 59733.66788310185,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     182438,
     -1402946,
@@ -152,14 +131,9 @@
     "obs_id": "jw02727-o002_t062_nircam_clear-f090w",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F090W",
-    "target_name": "NAME-CARTWHEEL",
     "t_min": 59742.13121738426,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam",
-    "MIRI"
-   ],
    "positionKm": [
     281289,
     -1379485,
@@ -180,13 +154,9 @@
     "obs_id": "jw02729-o002_t001_miri_f770w",
     "instrument_name": "MIRI/IMAGE",
     "filters": "F770W",
-    "target_name": "NGC-2070",
     "t_min": 59740.56437655092,
     "sureProgramme": true
    },
-   "instruments": [
-    "MIRI"
-   ],
    "positionKm": [
     264449,
     -1384402,
@@ -207,13 +177,9 @@
     "obs_id": "jw02107-o039_t018_miri_f770w",
     "instrument_name": "MIRI/IMAGE",
     "filters": "F770W",
-    "target_name": "NGC-628",
     "t_min": 59777.4644468287,
     "sureProgramme": true
    },
-   "instruments": [
-    "MIRI"
-   ],
    "positionKm": [
     469984,
     -1297381,
@@ -234,13 +200,9 @@
     "obs_id": "jw02739-o002_t001_miri_f770w",
     "instrument_name": "MIRI/IMAGE",
     "filters": "F770W",
-    "target_name": "M-16",
     "t_min": 59821.59162416666,
     "sureProgramme": true
    },
-   "instruments": [
-    "MIRI"
-   ],
    "positionKm": [
     930419,
     -1087061,
@@ -261,13 +223,9 @@
     "obs_id": "jw02739-o005_t004_nircam_f444w-f470n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F444W;F470N",
-    "target_name": "LDN-1527",
     "t_min": 59830.06621258102,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     1063000,
     -918229,
@@ -288,13 +246,9 @@
     "obs_id": "jw01227-o002_t005_nircam_clear-f335m",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F335M",
-    "target_name": "NGC-346",
     "t_min": 59776.3570271875,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     464536,
     -1298592,
@@ -315,13 +269,9 @@
     "obs_id": "jw02561-o001_t003_nircam_clear-f115w",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F115W",
-    "target_name": "ABELL2744-PREIMG",
     "t_min": 59885.35225493056,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     554106,
     1099596,
@@ -342,14 +292,9 @@
     "obs_id": "jw02730-o001_t013_nircam_f444w-f470n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F444W;F470N",
-    "target_name": "HEN-2-427",
     "t_min": 59733.23407905093,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam",
-    "MIRI"
-   ],
    "positionKm": [
     176724,
     -1404042,
@@ -370,13 +315,9 @@
     "obs_id": "jw01288-o001_t011_nircam_f150w2-f164n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F150W2;F164N",
-    "target_name": "ORIBAR-IMAGING-NIRCAM",
     "t_min": 59832.73387188657,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     1099728,
     -848416,
@@ -397,13 +338,9 @@
     "obs_id": "jw02739-o009_t007_nircam_clear-f187n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F187N",
-    "target_name": "OPH-CORE",
     "t_min": 60010.95472578704,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     -1063926,
     717493,
@@ -424,13 +361,9 @@
     "obs_id": "jw01558-o005_t001_nircam_clear-f212n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F212N",
-    "target_name": "NGC6720",
     "t_min": 59795.06795005787,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     580391,
     -1290858,
@@ -451,14 +384,9 @@
     "obs_id": "jw01783-o003_t009_nircam_f405n-f444w",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F444W;F405N",
-    "target_name": "NGC5194-NIRCAM",
     "t_min": 60103.02576590278,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam",
-    "MIRI"
-   ],
    "positionKm": [
     131443,
     -1413560,
@@ -479,13 +407,9 @@
     "obs_id": "jw04147-o012_t001_nircam_f444w-f470n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F444W;F470N",
-    "target_name": "SGR-C",
     "t_min": 60209.86525204861,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     1189986,
     -330197,
@@ -506,13 +430,9 @@
     "obs_id": "jw01947-o013_t001_nircam_f150w2-f162m",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F150W2;F162M",
-    "target_name": "CASSIOPEIA-A-CENTER",
     "t_min": 59888.90923232639,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     459215,
     1193256,
@@ -533,14 +453,9 @@
     "obs_id": "jw02107-o002_t002_miri_f770w",
     "instrument_name": "MIRI/IMAGE",
     "filters": "F770W",
-    "target_name": "NGC-1300",
     "t_min": 59969.61898658565,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam",
-    "MIRI"
-   ],
    "positionKm": [
     -446314,
     1581434,
@@ -561,13 +476,9 @@
     "obs_id": "jw01192-o015_t015_nircam_f322w2-f323n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F322W2;F323N",
-    "target_name": "HORSEHEAD-FILAMENT-IMAGING",
     "t_min": 59974.29423032407,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     -494067,
     1548100,
@@ -588,13 +499,9 @@
     "obs_id": "jw01611-o002_t004_nircam_clear-f360m",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F360M",
-    "target_name": "SERPENS-MAIN",
     "t_min": 60060.36009872685,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     -653812,
     -1206369,
@@ -615,14 +522,9 @@
     "obs_id": "jw01714-o006_t005_nircam_clear-f480m",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F480M",
-    "target_name": "CRAB-NEBULA-NIRCAM",
     "t_min": 59883.88194657407,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam",
-    "MIRI"
-   ],
    "positionKm": [
     592936,
     1058006,
@@ -643,14 +545,9 @@
     "obs_id": "jw06564-o001_t001_miri_f770w",
     "instrument_name": "MIRI/IMAGE",
     "filters": "F770W",
-    "target_name": "Interacting_Galaxy_Pair_MIRI",
     "t_min": 60435.19819244213,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam",
-    "MIRI"
-   ],
    "positionKm": [
     -407525,
     -1386169,
@@ -671,14 +568,9 @@
     "obs_id": "jw02662-o001_t001_nircam_clear-f335m",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F335M",
-    "target_name": "NGC-602",
     "t_min": 60059.38638563657,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam",
-    "MIRI"
-   ],
    "positionKm": [
     -677643,
     -1185985,
@@ -699,13 +591,9 @@
     "obs_id": "jw06565-o001_t001_miri_f770w",
     "instrument_name": "MIRI/IMAGE",
     "filters": "F770W",
-    "target_name": "Lenticular_Galaxy",
     "t_min": 60468.11486034723,
     "sureProgramme": true
    },
-   "instruments": [
-    "MIRI"
-   ],
    "positionKm": [
     11789,
     -1417404,
@@ -726,14 +614,9 @@
     "obs_id": "jw06558-o026_t001_nircam_f444w-f470n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F444W;F470N",
-    "target_name": "Jet_Center",
     "t_min": 60528.74208328703,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam",
-    "MIRI"
-   ],
    "positionKm": [
     432310,
     -1355067,
@@ -754,13 +637,9 @@
     "obs_id": "jw06778-o001_t001_nircam_clear-f187n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F187N",
-    "target_name": "SF_reg_1",
     "t_min": 60559.01077417824,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     1025017,
     -816843,
@@ -781,13 +660,9 @@
     "obs_id": "jw06783-o001_t001_nircam_clear-f187n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F187N",
-    "target_name": "star-sf-reg-1",
     "t_min": 60559.27847613426,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     1029597,
     -808353,
@@ -808,14 +683,9 @@
     "obs_id": "jw01283-o005_t001_miri_f560w",
     "instrument_name": "MIRI/IMAGE",
     "filters": "F560W",
-    "target_name": "MDS.MIRI-DEEP-SURVEY-V5",
     "t_min": 59915.49822045139,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam",
-    "MIRI"
-   ],
    "positionKm": [
     -95108,
     1571397,
@@ -836,13 +706,9 @@
     "obs_id": "jw06557-o001_t001_nircam_clear-f187n",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F187N",
-    "target_name": "PN_edge",
     "t_min": 60607.29785556713,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     704879,
     1099579,
@@ -863,13 +729,9 @@
     "obs_id": "jw05145-o019_t001_nircam_clear-f115w",
     "instrument_name": "NIRCAM/IMAGE",
     "filters": "F115W",
-    "target_name": "M82",
     "t_min": 60749.62159908565,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam"
-   ],
    "positionKm": [
     -1162686,
     100424,
@@ -890,14 +752,9 @@
     "obs_id": "jw12496-o006_t001_miri_f560w",
     "instrument_name": "MIRI/IMAGE",
     "filters": "F560W",
-    "target_name": "Radio-Galaxy-MIRI",
     "t_min": 61062.62849219907,
     "sureProgramme": true
    },
-   "instruments": [
-    "NIRCam",
-    "MIRI"
-   ],
    "positionKm": [
     -124246,
     1545927,

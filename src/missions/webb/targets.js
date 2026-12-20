@@ -51,8 +51,3 @@ export const TARGETS = CURATED.filter((t) => DATA.pictures[t.id]).map((t) => ({
   ...DATA.pictures[t.id],
   hubble: HUBBLE.find((h) => h.id === t.hubbleId) || null,
 }));
-
-export function webbUrls(esaId) {
-  const cdn = 'https://cdn.esawebb.org/archives/images';
-  return { thumb: `${cdn}/thumb300y/${esaId}.jpg`, screen: `${cdn}/screen/${esaId}.jpg`, page: `https://esawebb.org/images/${esaId}/` };
-}

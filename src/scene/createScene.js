@@ -59,7 +59,7 @@ export async function createScene(container) {
   const texLoader = new THREE.TextureLoader();
   const [earthTexture, lightsTexture] = await Promise.all([
     texLoader.loadAsync('/textures/earth.jpg'),
-    texLoader.loadAsync('/textures/earth_lights.png').catch(() => null), // optional
+    texLoader.loadAsync('/textures/earth_lights.webp').catch(() => null), // optional
   ]);
   earthTexture.colorSpace = THREE.SRGBColorSpace;
   earthTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -980,12 +980,36 @@ export async function createScene(container) {
     });
   }
 
-  // Render loop
-  const clock = new THREE.Clock();
+  // Render loop. Most of the time the view is still (someone is looking at a
+  // picture), so a frame is drawn only when something changed: the camera moved,
+  // an animation runs, a file finished loading, or the app asked for something.
+  // Twice a second regardless, in case a change was missed.
+  const IDLE_FRAME_MS = 1000 / 31; // the start screen's Earth turns slowly
+  const drawn = { at: -Infinity, position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), projection: new THREE.Matrix4() };
+  let awakeUntil = 0;
+  function wake(ms = 0) {
+    awakeUntil = Math.max(awakeUntil, performance.now() + ms);
+  }
+  THREE.DefaultLoadingManager.onProgress = () => wake(1000); // (a model is unpacked after its file arrives)
+  function needsFrame(now) {
+    if (now - drawn.at > 500 || drawn.at < awakeUntil) return true;
+    if (idle) return now - drawn.at >= IDLE_FRAME_MS && !idle.still;
+    return (
+      !drawn.position.equals(camera.position) ||
+      !drawn.quaternion.equals(camera.quaternion) ||
+      !drawn.projection.equals(camera.projectionMatrix) ||
+      gsap.globalTimeline.getChildren().some((t) => t.isActive())
+    );
+  }
   function frame() {
-    clock.getDelta();
     if (controls.enabled) controls.update();
+    const now = performance.now();
+    if (!needsFrame(now)) return;
     if (idle) idleCamera();
+    drawn.at = now;
+    drawn.position.copy(camera.position);
+    drawn.quaternion.copy(camera.quaternion);
+    drawn.projection.copy(camera.projectionMatrix);
     if (world) {
       world.sky.update(camera);
       world.earth.syncAtmosphere();
@@ -1042,6 +1066,7 @@ export async function createScene(container) {
       if (atPov && !anim) camera.fov *= current.poses.pov.fov / before;
     }
     camera.updateProjectionMatrix();
+    wake();
   }
   /**
    * @param {{ top: number, right: number, bottom: number }} next  covered strips, in px
@@ -1075,7 +1100,7 @@ export async function createScene(container) {
   new ResizeObserver(resize).observe(container);
   resize();
 
-  return {
+  const api = {
     show,
     goTo,
     setOrbitOffset,
@@ -1122,6 +1147,16 @@ export async function createScene(container) {
     get current() {
       return current;
     },
-    camera,
   };
+  // whatever the app asks for may change the picture
+  for (const [name, { value }] of Object.entries(Object.getOwnPropertyDescriptors(api))) {
+    if (typeof value !== 'function') continue;
+    api[name] = (...args) => {
+      const result = value(...args);
+      wake();
+      if (result instanceof Promise) result.then(() => wake(), () => {});
+      return result;
+    };
+  }
+  return api;
 }

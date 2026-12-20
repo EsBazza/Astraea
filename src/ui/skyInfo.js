@@ -1,5 +1,6 @@
 // "Tap the sky": what is at a tapped direction, and the small panel that says so.
 import { radecToDir, dirToRadec, angleDeg } from '../math/basic.js';
+import { el, button } from './dom.js';
 import { STAR_NAMES, CONSTELLATIONS } from '../data/starNames.js';
 import { fmtRa, fmtDec } from '../missions/hubble/orbit.js';
 
@@ -146,37 +147,27 @@ export function preloadSkyInfo() {
 }
 
 /**
- * @param {HTMLElement} el
+ * @param {HTMLElement} root
  * @param {ReturnType<typeof identify> extends Promise<infer T> ? T : never} info
  * @param {{ onArchive: (q: string) => void, onClose: () => void }} actions
  */
-export function renderPick(el, info, { onArchive, onClose }) {
-  const mk = (tag, cls, text) => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
-  const head = mk('div', 'pick-head');
-  const titles = mk('div');
-  titles.append(mk('div', 'eyebrow', info.eyebrow), mk('h2', null, info.title));
-  const close = mk('button', 'btn icon', '×');
-  close.type = 'button';
+export function renderPick(root, info, { onArchive, onClose }) {
+  const head = el('div', 'pick-head');
+  const titles = el('div');
+  titles.append(el('div', 'eyebrow', info.eyebrow), el('h2', null, info.title));
+  const close = button('×', 'btn icon', onClose);
   close.setAttribute('aria-label', 'Close');
-  close.addEventListener('click', onClose);
   head.append(titles, close);
-  const dl = mk('dl');
+  const dl = el('dl');
   for (const [k, v] of info.rows) {
-    const row = mk('div');
-    row.append(mk('dt', null, k), mk('dd', null, v));
+    const row = el('div');
+    row.append(el('dt', null, k), el('dd', null, v));
     dl.append(row);
   }
-  const archive = mk('button', 'btn', 'Hubble images here');
-  archive.type = 'button';
+  const archive = button('Hubble images here', 'btn', () => onArchive(info.archiveQuery));
   archive.title = 'Search the Hubble archive at this position';
-  archive.addEventListener('click', () => onArchive(info.archiveQuery));
-  el.replaceChildren(head, dl, archive);
-  el.hidden = false;
+  root.replaceChildren(head, dl, archive);
+  root.hidden = false;
 }
 
 /** Full name of the constellation figure nearest a direction (within 15°), or null. */

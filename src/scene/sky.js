@@ -2,11 +2,10 @@
 // constellation lines, the Sun's glow and an optional sky target marker.
 // The group follows the camera so parallax never shows.
 import * as THREE from 'three';
+import gsap from 'gsap';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { j2000ToThree, radecToDir, skyPatchBasis, DEG } from '../math/frames.js';
+import { j2000ToThree, radecToDir, skyPatchBasis, DEG, ARCSEC } from '../math/frames.js';
 import { keyBorderWhite } from '../data/noData.js';
-
-const ARCSEC = Math.PI / 648000;
 
 /**
  * A registered image as a patch on the celestial sphere. The image is assumed
@@ -277,6 +276,22 @@ export async function createSky(radius) {
     layerGroup.add(mesh);
     return mesh;
   }
+  async function loadPicture({ url, keyWhite }) {
+    // archive images: border-connected white "no data" becomes transparent
+    const tex = keyWhite
+      ? new THREE.CanvasTexture(keyBorderWhite(await new THREE.ImageLoader().setCrossOrigin('anonymous').loadAsync(url), { alpha: true }))
+      : await texLoader.loadAsync(url);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  }
+  function removePatch(mesh) {
+    layerGroup.remove(mesh);
+    mesh.geometry.dispose();
+    const { map } = mesh.material.uniforms;
+    if (map.value) map.value.dispose();
+    mesh.material.dispose();
+  }
   function applyDivider() {
     for (const m of layerGroup.children) {
       if (m.userData.layer.kind === 'image') m.material.uniforms.part.value = divider.on ? 1 : 0;
@@ -376,12 +391,7 @@ void main() {
   function clearLayers() {
     comparison = null;
     divider.on = false;
-    for (const m of [...layerGroup.children]) {
-      layerGroup.remove(m);
-      m.geometry.dispose();
-      if (m.material.uniforms.map.value) m.material.uniforms.map.value.dispose();
-      m.material.dispose();
-    }
+    [...layerGroup.children].forEach(removePatch);
   }
 
   return {
@@ -471,29 +481,13 @@ void main() {
           // later layers slightly closer, so they draw over earlier ones and over the stars
           const mat = patchMesh(layer, 0.99 - i * 0.002, -8 + i).material;
           try {
-            let tex;
-            if (layer.keyWhite) {
-              // archive images: border-connected white "no data" becomes transparent
-              const img = await new THREE.ImageLoader().setCrossOrigin('anonymous').loadAsync(layer.url);
-              tex = new THREE.CanvasTexture(keyBorderWhite(img, { alpha: true }));
-            } else {
-              tex = await texLoader.loadAsync(layer.url);
-            }
+            const tex = await loadPicture(layer);
             if (token !== layerToken) {
               tex.dispose();
               return { kind: layer.kind, ok: true };
             }
-            tex.colorSpace = THREE.SRGBColorSpace;
-            tex.anisotropy = 8;
             mat.uniforms.map.value = tex;
-            // fade in
-            const t0 = performance.now();
-            const fade = () => {
-              const k = Math.min(1, (performance.now() - t0) / 700);
-              mat.uniforms.opacity.value = k * (layer.kind === 'image' ? imageOpacity : 1);
-              if (k < 1 && token === layerToken) requestAnimationFrame(fade);
-            };
-            fade();
+            gsap.to(mat.uniforms.opacity, { value: layer.kind === 'image' ? imageOpacity : 1, duration: 0.7, ease: 'none' });
             return { kind: layer.kind, ok: true };
           } catch (err) {
             console.warn('Sky layer failed to load', layer.url, err);
@@ -521,14 +515,12 @@ void main() {
         u.part.value = -1;
         const mine = { mesh };
         comparison = mine;
-        mine.loading = texLoader.loadAsync(layer.url).then(
+        mine.loading = loadPicture(layer).then(
           (tex) => {
             if (token !== layerToken) {
               tex.dispose();
               return true;
             }
-            tex.colorSpace = THREE.SRGBColorSpace;
-            tex.anisotropy = 8;
             u.map.value = tex;
             u.opacity.value = 1;
             return true;
@@ -536,9 +528,7 @@ void main() {
           (err) => {
             console.warn('Comparison picture failed to load', layer.url, err);
             if (comparison !== mine) return true;
-            layerGroup.remove(mesh);
-            mesh.geometry.dispose();
-            mesh.material.dispose();
+            removePatch(mesh);
             comparison = null; // asked for again next time
             divider.on = false;
             applyDivider();

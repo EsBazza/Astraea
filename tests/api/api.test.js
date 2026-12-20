@@ -32,7 +32,11 @@ describe('bad parameters are refused without contacting anyone', () => {
     ['mast', 'op=delete'],
     ['mast', 'op=lookup&name='],
     ['mast', 'op=observations&dec=1'],
-    ['mast', 'op=observations&ra=1&dec=1&radius=9'],
+    ['mast', 'op=observations&ra=1&dec=95'],
+    ['esa', 'op=search&q=crab&site=example.com'],
+    ['esa', 'op=search&q=crab&site=constructor'],
+    ['webb', ''],
+    ['webb', 'id=../admin'],
     ['sun', 'date=nonsense'],
     ['sun', 'date=2009-01-01T00:00:00Z'],
     ['sun', 'date=2027-06-01T00:00:00Z'],
@@ -155,31 +159,52 @@ describe('/api/mast', () => {
     expect(r.body.error).toContain('Nowhere');
   });
 
-  it('picks the earliest real exposure', async () => {
-    const row = (obs_id, t_min, filters, target_name = 'M42') => ({ obs_id, t_min, t_max: t_min + 0.01, filters, target_name, instrument_name: 'ACS/WFC' });
-    const data = [row('late', 55000, 'F606W'), row('hst_skycell-p1', 50000, 'F606W'), row('combined', 50001, 'detection'), row('dark', 50002, 'F606W', 'DARK'), row('first', 53000, 'F814W'), row('untimed', null, 'F814W')];
-    const upstream = stubUpstream(() => new Response(JSON.stringify({ data })));
+  const rows = (...r) => () => new Response(JSON.stringify({ data: r }));
+  const sentQuery = (upstream, i = 0) => new URL(upstream.mock.calls[i][0]).searchParams.get('QUERY');
+
+  it('asks for the earliest real exposure of a field', async () => {
+    const upstream = stubUpstream(rows(['first', 'M42', 53000, 53000.01, 'ACS/WFC', 'F814W']));
     const r = await call(await load('mast'), '/api/mast?op=observations&ra=83.82&dec=-5.39&from=49000&to=56000');
-    expect(r.body.earliest.obs_id).toBe('first');
-    const sent = JSON.parse(upstream.mock.calls[0][1].body.get('request'));
-    expect(sent.params.position).toBe('83.82, -5.39, 0.1');
-    expect(sent.params.filters.find((f) => f.paramName === 't_min').values).toEqual([{ min: 49000, max: 56000 }]);
+    expect(r.body).toEqual({ earliest: { obs_id: 'first', target_name: 'M42', t_min: 53000, t_max: 53000.01, instrument_name: 'ACS/WFC', filters: 'F814W' } });
+    const sql = sentQuery(upstream);
+    expect(sql).toMatch(/^SELECT TOP 1 .* ORDER BY t_min$/);
+    for (const part of ["obs_collection='HST'", 's_dec BETWEEN -5.490000 AND -5.290000', 't_min+0 >= 49000', 't_min+0 <= 56000', "NOT LIKE 'hst_skycell%'", "'DARK'"]) expect(sql).toContain(part);
+  });
+
+  it('finds fields that straddle RA 0h', async () => {
+    const upstream = stubUpstream(rows());
+    const mast = await load('mast');
+    await call(mast, '/api/mast?op=observations&ra=0.02&dec=0');
+    await call(mast, '/api/mast?op=observations&ra=359.98&dec=0');
+    for (const i of [0, 1]) expect(sentQuery(upstream, i)).toMatch(/\(s_ra >= 359\.\d+ OR s_ra <= 0\.\d+\)/);
+  });
+
+  it('asks again when a request fails', async () => {
+    let n = 0;
+    stubUpstream(() => (n++ ? rows(['a', 'b', 1, 2, 'c', 'd'])() : new Response('busy', { status: 503 })));
+    expect((await call(await load('mast'), '/api/mast?op=observations&ra=1&dec=1')).body.earliest.obs_id).toBe('a');
   });
 
   it('returns null when nothing was observed there', async () => {
-    stubUpstream(() => new Response('{"data":[]}'));
-    expect((await call(await load('mast'), '/api/mast?op=observations&ra=1&dec=1')).body).toEqual({ count: 0, earliest: null });
+    stubUpstream(rows());
+    expect((await call(await load('mast'), '/api/mast?op=observations&ra=1&dec=1')).body).toEqual({ earliest: null });
   });
 });
 
 describe('/api/esa', () => {
-  it('reads the picture list out of a search page', async () => {
-    stubUpstream(() => new Response(`var images = [{ id: 'heic0515a', title: 'Crab Nebula &amp; friends', width: 3864, height: 3864, src: 'x' }, { id: 'opo9901b', title: 'Hoag\\'s Object', width: 10, height: 20 }];`));
-    const r = await call(await load('esa'), '/api/esa?op=search&q=crab');
+  it('lists the pictures of a search that have a place on the sky', async () => {
+    const list = `var images = [{ id: 'heic0515a', title: 'Crab Nebula &amp; friends', width: 3864 }, { id: 'opo9901b', title: 'Hoag\\'s Object', width: 10 }, { id: 'art1', title: 'An artwork' }, { id: 'gone1', title: 'Missing' }];`;
+    const upstream = stubUpstream((url) => {
+      if (url.includes('?search=')) return new Response(list);
+      if (url.includes('gone1')) return new Response('', { status: 404 });
+      return new Response(url.includes('art1') ? '<title>An artwork</title>' : page);
+    });
+    const r = await call(await load('esa'), '/api/esa?op=search&q=crab&site=webb');
     expect(r.body).toEqual([
-      { id: 'heic0515a', title: 'Crab Nebula & friends', width: 3864, height: 3864 },
-      { id: 'opo9901b', title: "Hoag's Object", width: 10, height: 20 },
+      { id: 'heic0515a', title: 'Crab Nebula & friends' },
+      { id: 'opo9901b', title: "Hoag's Object" },
     ]);
+    expect(upstream.mock.calls.every(([url]) => url.startsWith('https://esawebb.org/'))).toBe(true);
   });
 
   const page = `<title>Crab Nebula | ESA/Hubble</title>
@@ -193,7 +218,7 @@ describe('/api/esa', () => {
     stubUpstream((url) => (url.endsWith('.jpg') ? image(jpeg) : new Response(page)));
     const r = await call(await load('esa'), '/api/esa?op=registration&id=heic0515a');
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ ra: 83.63, dec: 22.01, refX: 640, refY: 600, arcsecPerPx: 0.5, rotationDeg: -35.06, width: 1280, height: 1000, releaseYear: 2005, credit: 'NASA, ESA' });
+    expect(r.body).toMatchObject({ ra: 83.63, dec: 22.01, refX: 640, refY: 600, arcsecPerPx: 0.5, rotationDeg: -35.06, width: 1280, height: 1000, released: '2005-12-01', credit: 'NASA, ESA' });
   });
 
   it('says so when a picture has no registration', async () => {

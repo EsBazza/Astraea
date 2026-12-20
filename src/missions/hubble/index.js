@@ -2,8 +2,9 @@
 // default, any picture via search), MAST observation times, Hubble's orbit.
 import { dateToMjd, mjdToDate } from '../../math/basic.js';
 import { sunPositionKm } from '../../math/astro.js';
-import { pictureLayers, prefetchLayer } from '../../data/hips.js';
+import { pictureLayers, pictureCentre, fieldOfView, prefetchLayer } from '../../data/hips.js';
 import { getJson } from '../http.js';
+import { esaPictures, galleryItem } from '../esaPictures.js';
 import { TARGETS, esaUrls } from './targets.js';
 import { hubbleAt, fmtUtc, fmtRa, fmtDec } from './orbit.js';
 import OBSERVATIONS from './observations.json';
@@ -13,19 +14,18 @@ import OBSERVATIONS from './observations.json';
 const localTles = Object.values(import.meta.glob('./hst-tles.local.json', { eager: true, import: 'default' }))[0];
 const HISTORICAL_TLES = (localTles && localTles.tles) || {};
 
-const SEARCH_RADIUS_DEG = 0.1;
-const searchCache = new Map(); // photoId -> search result
+const search = esaPictures('hubble');
 
 async function queryMast(t) {
-  const params = `ra=${t.ra}&dec=${t.dec}&radius=${SEARCH_RADIUS_DEG}`;
+  const { ra, dec } = pictureCentre(t);
+  const url = `/api/mast?op=observations&ra=${ra.toFixed(5)}&dec=${dec.toFixed(5)}`;
   if (t.years) {
-    const from = dateToMjd(new Date(Date.UTC(t.years[0], 0, 1)));
-    const to = dateToMjd(new Date(Date.UTC(t.years[1] + 1, 0, 1)));
-    const r = await getJson(`/api/mast?op=observations&${params}&from=${from.toFixed(3)}&to=${to.toFixed(3)}`, { timeoutMs: 130000 });
-    if (r.earliest) return { ...r.earliest, inWindow: true };
+    const [from, to] = [t.years[0], t.years[1] + 1].map((year) => dateToMjd(new Date(Date.UTC(year, 0, 1))));
+    const { earliest } = await getJson(`${url}&from=${from}&to=${to}`, { timeoutMs: 130000 });
+    if (earliest) return { ...earliest, inWindow: true };
   }
-  const r = await getJson(`/api/mast?op=observations&${params}`, { timeoutMs: 130000 });
-  return r.earliest ? { ...r.earliest, inWindow: false } : null;
+  const { earliest } = await getJson(url, { timeoutMs: 130000 });
+  return earliest && { ...earliest, inWindow: false };
 }
 
 const skyLayers = (t) => pictureLayers(t, esaUrls(t.esaId).screen);
@@ -38,14 +38,13 @@ async function buildObservation(photoId, t, obs, preTle, extraNotes = []) {
     timestamp = mjdToDate(obs.t_min);
     if (obs.inWindow === false) approxNotes.push('Time: earliest Hubble image of this field; it may predate the picture.');
   } else {
-    timestamp = new Date(Date.UTC((t.years && t.years[0]) || t.releaseYear || 2010, 6, 1));
+    timestamp = new Date(Date.UTC(t.years ? t.years[0] : 2010, 6, 1));
     approxNotes.push('No MAST record found; time set to mid-year.');
   }
-  const orbit = await hubbleAt({ time: timestamp, ra: t.ra, dec: t.dec, preTle });
+  const { ra, dec } = pictureCentre(t);
+  const orbit = await hubbleAt({ time: timestamp, ra, dec, preTle });
   approxNotes.push(...orbit.approxNotes);
   const urls = esaUrls(t.esaId);
-  const fovW = (t.width * t.arcsecPerPx) / 60;
-  const fovH = (t.height * t.arcsecPerPx) / 60;
   return {
     missionId: 'hubble',
     photoId,
@@ -53,7 +52,7 @@ async function buildObservation(photoId, t, obs, preTle, extraNotes = []) {
     satellitePosition: orbit.position,
     approximate: approxNotes.length > 0,
     approxNotes,
-    pointing: { type: 'radec', ra: t.ra, dec: t.dec },
+    pointing: { type: 'radec', ra, dec },
     extras: {
       scale: 'LEO',
       sun: sunPositionKm(timestamp),
@@ -68,8 +67,8 @@ async function buildObservation(photoId, t, obs, preTle, extraNotes = []) {
       credit: `${t.credit} (ESA/Hubble, CC BY 4.0). Sky survey: DSS2 via CDS.`,
       sourceUrl: urls.page,
       metadata: [
-        ['Sky position', `RA ${fmtRa(t.ra)}, Dec ${fmtDec(t.dec)}`],
-        ['Field of view', `${fovW.toFixed(2)}′ × ${fovH.toFixed(2)}′`],
+        ['Sky position', `RA ${fmtRa(ra)}, Dec ${fmtDec(dec)}`],
+        ['Field of view', fieldOfView(t)],
         ['Observed', fmtUtc(timestamp) + (obs ? '' : ' (approx.)')],
         ['Instrument', obs ? `${obs.instrument_name}${obs.filters ? ' · ' + obs.filters : ''}` : '—'],
         ['MAST observation', obs ? obs.obs_id : '—'],
@@ -104,31 +103,13 @@ export default {
   /** Hover/focus on a tile: warm the caches the replay will need. */
   prefetch(photoId) {
     const t = TARGETS.find((x) => x.id === photoId);
-    if (t) {
-      skyLayers(t).forEach(prefetchLayer);
-      return;
-    }
-    const m = /^esa:([a-z0-9]+)$/.exec(photoId || '');
-    if (m) getJson(`/api/esa?op=registration&id=${m[1]}`).catch(() => {});
+    if (t) skyLayers(t).forEach(prefetchLayer);
+    else search.prefetch(photoId);
   },
 
   async listPhotos({ q } = {}) {
-    if (!q) {
-      return TARGETS.map((t) => ({
-        id: t.id,
-        title: t.title,
-        subtitle: t.years[0] === t.years[1] ? String(t.years[0]) : `${t.years[0]}–${t.years[1]}`,
-        timestamp: null,
-        thumbUrl: esaUrls(t.esaId).thumb,
-        imageUrl: esaUrls(t.esaId).screen,
-      }));
-    }
-    const results = await getJson(`/api/esa?op=search&q=${encodeURIComponent(q)}`);
-    return results.map((r) => {
-      const id = `esa:${r.id}`;
-      searchCache.set(id, r);
-      return { id, title: r.title, subtitle: r.id, timestamp: null, thumbUrl: esaUrls(r.id).thumb, imageUrl: esaUrls(r.id).screen };
-    });
+    if (q) return search.search(q);
+    return TARGETS.map((t) => galleryItem('hubble', { ...t, subtitle: [...new Set(t.years)].join('–') }));
   },
 
   async getObservation(photoId, { onProgress } = {}) {
@@ -139,20 +120,13 @@ export default {
       return buildObservation(photoId, curated, obs, HISTORICAL_TLES[photoId]);
     }
 
-    // Any ESA/Hubble picture: registration + live MAST lookup (slow).
-    const m = /^esa:([a-z0-9]+)$/.exec(photoId);
-    if (!m) throw new Error(`Unknown Hubble picture ${photoId}`);
+    // Any ESA/Hubble picture: registration + live MAST lookup.
     onProgress && onProgress('Reading sky position');
-    const reg = await getJson(`/api/esa?op=registration&id=${m[1]}`);
-    const hit = searchCache.get(photoId);
-    const t = {
-      ...reg,
-      esaId: m[1],
-      title: (hit && hit.title) || reg.esaTitle || m[1],
-      // a picture combines exposures taken up to a few years before release
-      years: reg.releaseYear ? [reg.releaseYear - 4, reg.releaseYear] : null,
-    };
-    onProgress && onProgress('Querying MAST (can take a minute)');
+    const t = await search.open(photoId);
+    // a picture combines exposures taken up to a few years before release
+    const year = t.released ? Number(t.released.slice(0, 4)) : null;
+    t.years = year && [year - 4, year];
+    onProgress && onProgress('Finding when Hubble took this');
     let obs = null;
     try {
       obs = await queryMast(t);

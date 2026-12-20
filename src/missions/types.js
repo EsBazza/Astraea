@@ -49,6 +49,8 @@
  *           forward/up: model-space axes that correspond to the body boresight/bodyUp
  * @property {boolean} [rows]  list the photos as rows with room for text, not as tiles
  * @property {() => Promise<object>} defaultQuery
+ *           An observation can be a picture only (extras.still): { note, ready? }, where
+ *           `ready` resolves to the full observation once it has been looked up
  * @property {(query: object) => Promise<Photo[]>} listPhotos
  * @property {(photoId: string) => Promise<Observation>} getObservation
  */
